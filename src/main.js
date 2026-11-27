@@ -88,7 +88,10 @@ router.beforeEach(async to => {
   if (!state.loaded) await refreshSession();
   if (to.name !== 'login' && !state.user) return { name: 'login', query: { redirect: to.fullPath } };
   if (to.name === 'login' && state.user) return { name: 'dashboard' };
-  if (to.path.startsWith('/ventas') && !canAccessSales()) return { name: 'dashboard' };
+  if (to.path.startsWith('/ventas')) {
+    if (state.rbac) await ensurePermissions();
+    if (!canAccessSales()) return { name: 'dashboard' };
+  }
   if (to.meta.permission) {
     await ensurePermissions();
     if (!can(to.meta.permission)) return { name: 'dashboard' };

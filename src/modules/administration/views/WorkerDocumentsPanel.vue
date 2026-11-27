@@ -32,6 +32,32 @@ let seq = 0;
 const workerTypes = computed(() => types.value.filter(t => t.categoria === 'trabajador' && t.activo));
 const selectedType = computed(() => workerTypes.value.find(t => t.id === form.value.tipo_documento_id));
 
+const CARPETA_DIA_1_S11 = computed(() => {
+  const checks = [
+    { code: '2.1', label: 'Contrato / Anexo Firmado', regex: /contrato|anexo/i },
+    { code: '2.2', label: 'Descriptor de Cargo 2.2', regex: /descriptor|perfil|cargo/i },
+    { code: '2.4', label: 'Inducción ODI / IRL (DS 44)', regex: /odi|irl|inducci|hombre nuevo/i },
+    { code: '2.7', label: 'Recepción RIOHS Firmada', regex: /riohs|reglamento interno/i },
+    { code: '2.8', label: 'Entrega de EPP (ISP)', regex: /epp|protecci/i },
+  ];
+  return checks.map(item => {
+    const matchedDoc = docs.value.find(d => item.regex.test(typeName(d.tipo_documento_id)));
+    const matchingType = workerTypes.value.find(t => item.regex.test(`${t.nombre} ${t.codigo}`));
+    return {
+      ...item,
+      cumple: Boolean(matchedDoc && matchedDoc.estado === 'aprobado' && !matchedDoc.vencido),
+      pendiente: Boolean(matchedDoc && matchedDoc.estado !== 'aprobado'),
+      matchingTypeId: matchingType?.id || '',
+    };
+  });
+});
+
+function preselectDay1DocType(typeId) {
+  if (!typeId) return;
+  form.value.tipo_documento_id = typeId;
+  message.value = 'Tipo documental crítico de Día 1 preseleccionado en el formulario inferior.';
+}
+
 function applyQuickValidityMonths(months) {
   const baseStr = form.value.fecha_emision || new Date().toISOString().slice(0, 10);
   if (!form.value.fecha_emision) form.value.fecha_emision = baseStr;
@@ -256,12 +282,98 @@ async function review(doc, nextStatus) {
     working.value = '';
   }
 }
+
+function exportWorkerDocsIndexCsv() {
+  if (!docs.value.length) return;
+  const lines = ['Documento;Alcance_Obra;Fecha_Emision;Fecha_Vencimiento;Estado;Tiene_Evidencia;Observaciones'];
+  for (const d of docs.value) {
+    lines.push([
+      String(typeName(d.tipo_documento_id)).replace(/;/g, ','),
+      String(obraName(d.obra_id)).replace(/;/g, ','),
+      d.fecha_emision || '',
+      d.fecha_vencimiento || 'Permanente',
+      statusLabel(d),
+      d.tiene_archivo ? 'SI' : 'NO',
+      String(d.observaciones || '').replace(/;/g, ','),
+    ].join(';'));
+  }
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `indice_carpeta_documental_trabajador_${props.trabajadorId}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function printWorkerFolderCoverSheet() {
+  const win = window.open('', '_blank', 'width=900,height=860');
+  if (!win) return;
+  const day1Rows = CARPETA_DIA_1_S11.value.map(c => `<tr>
+    <td><code>Ítem ${c.code} S11</code></td>
+    <td><strong>${c.label}</strong></td>
+    <td><strong>${c.cumple ? '✓ APROBADO VIGENTE' : c.pendiente ? 'En revisión' : 'Pendiente'}</strong></td>
+  </tr>`).join('');
+  const docRows = docs.value.map((d, idx) => `<tr>
+    <td style="text-align:center">${idx + 1}</td>
+    <td><strong>${typeName(d.tipo_documento_id)}</strong></td>
+    <td>${obraName(d.obra_id)}</td>
+    <td>${formatDate(d.fecha_emision)}</td>
+    <td>${formatDate(d.fecha_vencimiento)}</td>
+    <td><strong>${statusLabel(d)}</strong></td>
+  </tr>`).join('') || '<tr><td colspan="6">Sin documentos cargados</td></tr>';
+  win.document.write(`<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Carátula e Índice de Carpeta Física / Digital S11 — Trabajador #${props.trabajadorId}</title>
+<style>
+  body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
+  h1 { font-size: 15.5px; margin: 0 0 4px; text-transform: uppercase; }
+  .sub { color: #475569; font-size: 11px; margin-bottom: 14px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+  th, td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; }
+  th { background: #f1f5f9; font-size: 10.5px; text-transform: uppercase; }
+  .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 40px; text-align: center; }
+  .sig div { border-top: 1px solid #0f172a; padding-top: 6px; font-size: 11px; }
+\x3c/style>\x3c/head><body>
+  <h1>CONSTRUCTORA TOCAL LTDA. · CARÁTULA E ÍNDICE VERIFICADOR DE CARPETA PERSONAL EN OBRA (S11 / FUF DS 44)</h1>
+  <div class="sub">ID Trabajador: #${props.trabajadorId} · Cumplimiento Documental: <strong>${complianceData.value?.porcentaje_cumplimiento ?? 100}%</strong> · Fecha Emisión: ${new Date().toLocaleDateString('es-CL')}</div>
+  <h3>1. Verificador de los 5 Documentos Críticos de Ingreso Día 1 (Estándar S11 COPEC / Aramco)</h3>
+  <table>
+    <thead><tr><th>Código S11</th><th>Documento Crítico Exigido antes de Ingresar a Frente</th><th>Estado en Carpeta</th></tr></thead>
+    <tbody>${day1Rows}</tbody>
+  </table>
+  <h3>2. Índice General de Documentos y Evidencias del Expediente (${docs.value.length})</h3>
+  <table>
+    <thead><tr><th>N°</th><th>Tipo Documental</th><th>Alcance Obra</th><th>Emisión</th><th>Vencimiento</th><th>Estado</th></tr></thead>
+    <tbody>${docRows}</tbody>
+  </table>
+  <div class="sig">
+    <div><strong>Administrativo de Obra TOCAL</strong><br>Custodia de Carpeta en Terreno</div>
+    <div><strong>Experto en Prevención de Obra (APR)</strong><br>Revisión S11 / DS 44</div>
+    <div><strong>RR.HH. Casa Matriz Linares</strong><br>Validación Central</div>
+  </div>
+</body></html>`);
+  win.document.close();
+  win.focus();
+  win.print();
+}
 </script>
 
 <template>
   <div class="card stack-sm" style="padding:24px">
-    <h2>Expediente documental</h2>
-    <p>Documentos del trabajador, evidencias privadas, control de versiones y cumplimiento automático.</p>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+      <div>
+        <h2 style="margin:0">Expediente documental</h2>
+        <p style="margin:4px 0 0">Documentos del trabajador, evidencias privadas, control de versiones y cumplimiento automático.</p>
+      </div>
+      <div v-if="canRead" style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-ghost btn-sm" @click="printWorkerFolderCoverSheet">
+          🖨️ Imprimir Carátula Carpeta S11 (PDF)
+        </button>
+        <button v-if="docs.length" type="button" class="btn btn-ghost btn-sm" @click="exportWorkerDocsIndexCsv">
+          📥 Exportar Índice Documental (CSV)
+        </button>
+      </div>
+    </div>
     <p v-if="!canRead" class="notice" role="status">No tienes permiso para consultar los documentos de este trabajador.</p>
     <template v-else>
       <p v-if="error" class="notice bad" role="alert">{{ error }}</p>
@@ -269,6 +381,49 @@ async function review(doc, nextStatus) {
       <p v-if="busy" role="status">Cargando expediente…</p>
 
       <section v-if="!busy && complianceData" class="stack-sm" aria-label="Cumplimiento documental">
+        <!-- FASE 16 (ANEXO 1 S11 + ALEJANDRO NILO): BARRA VERIFICADORA DE CARPETA MÍNIMA DE INGRESO DÍA 1 (5 DOCUMENTOS CRÍTICOS) -->
+        <div style="padding:12px 14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <strong style="font-size:12.5px;color:#0f172a">
+              🛡️ Verificador de Carpeta Mínima de Ingreso «Día 1 en Terreno» (5 Ítems Troncales Anexo 1 S11 / DS 44)
+            </strong>
+            <small class="muted" style="font-size:11.5px">
+              {{ CARPETA_DIA_1_S11.filter(x => x.cumple).length }} / 5 acreditados
+            </small>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px">
+            <div
+              v-for="item in CARPETA_DIA_1_S11"
+              :key="item.code"
+              style="padding:8px 10px;border-radius:8px;border:1px solid;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:6px"
+              :style="
+                item.cumple
+                  ? 'background:#f0fdf4;border-color:#bbf7d0;color:#166534'
+                  : item.pendiente
+                    ? 'background:#fffbeb;border-color:#fde68a;color:#b45309'
+                    : 'background:#fff;border-color:#e2e8f0;color:#475569'
+              "
+            >
+              <div>
+                <code style="font-size:10.5px;font-weight:700">Ítem {{ item.code }}</code>
+                <strong style="display:block;font-size:11.5px">{{ item.label }}</strong>
+              </div>
+              <span v-if="item.cumple" style="font-weight:800">✓ OK</span>
+              <span v-else-if="item.pendiente" style="font-weight:700;font-size:11px">En rev.</span>
+              <button
+                v-else-if="canCreate && item.matchingTypeId"
+                type="button"
+                class="btn btn-ghost btn-sm"
+                style="font-size:10.5px;padding:2px 6px"
+                @click="preselectDay1DocType(item.matchingTypeId)"
+              >
+                + Cargar
+              </button>
+              <span v-else style="font-size:11px;color:#dc2626">Falta</span>
+            </div>
+          </div>
+        </div>
+
         <div class="page-actions" style="justify-content:space-between;align-items:center">
           <h3>Cumplimiento documental ({{ complianceData.porcentaje_cumplimiento ?? 100 }}%)</h3>
           <span class="badge" :class="complianceData.habilitado_documentalmente ? 'badge-ok' : 'badge-warn'">

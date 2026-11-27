@@ -33,6 +33,153 @@ const alertsList = ref([]);
 const alertsSummary = ref({ total: 0, no_leidas: 0, vencidos: 0, por_vencer: 0 });
 const loadingAlerts = ref(false);
 
+const MATRIZ_VIGENCIAS_NORMATIVAS_TOCAL = [
+  {
+    item: 'Examen Ocupacional Altura Física / Andamios',
+    categoria: 'Salud Ocupacional (ACHS)',
+    vigencia: '12 meses (1 año)',
+    preaviso: '60 días antes (Citación ACHS)',
+    norma: 'Guía Técnica MINSAL / Estándar S11 COPEC-Aramco',
+    preset: { u1: 60, u2: 30, u3: 15 },
+  },
+  {
+    item: 'Batería Preocupacional General / Espacios Confinados',
+    categoria: 'Salud Ocupacional (ACHS)',
+    vigencia: '12 a 36 meses (según edad)',
+    preaviso: '60 días antes (Agenda Mutualidad)',
+    norma: 'Art. 186 Código del Trabajo / Protocolos MINSAL',
+    preset: { u1: 60, u2: 30, u3: 7 },
+  },
+  {
+    item: 'Examen Psicosensotécnico Riguroso (Maquinaria / Conductores)',
+    categoria: 'Equipos y Maquinaria',
+    vigencia: '12 meses (Riguroso) / 4 años (Básico)',
+    preaviso: '45 días antes',
+    norma: 'Ley de Tránsito N° 18.290 / DS 44',
+    preset: { u1: 45, u2: 20, u3: 7 },
+  },
+  {
+    item: 'Certificados F30 y F30-1 (Cumplimiento Laboral EE.CC.)',
+    categoria: 'Subcontratos / EE.CC.',
+    vigencia: '30 días (Mensual por EDP)',
+    preaviso: '7 días antes del cierre de EDP (Día 25)',
+    norma: 'Art. 183-C Código del Trabajo (Ley Subcontratación)',
+    preset: { u1: 15, u2: 7, u3: 3 },
+  },
+  {
+    item: 'Anexos de Plazo Fijo y Renovaciones («Planilla de la Eli»)',
+    categoria: 'RR.HH. y Contratos',
+    vigencia: 'Mensual / Por Hito de Obra',
+    preaviso: '7 días corridos antes del vencimiento',
+    norma: 'Art. 159 N° 4 CT (Alerta transformación a Indefinido)',
+    preset: { u1: 15, u2: 7, u3: 5 },
+  },
+  {
+    item: 'Escrituración y Firma de Contrato de Trabajo al Ingreso',
+    categoria: 'RR.HH. / DT',
+    vigencia: 'Plazo único legal al ingreso',
+    preaviso: '5 días hábiles desde incorporación',
+    norma: 'Art. 9° Código del Trabajo (Multa DT si supera 5 días)',
+    preset: { u1: 5, u2: 3, u3: 1 },
+  },
+  {
+    item: 'Inducción ODI / Homologación de PTS y Entrega RIOHS',
+    categoria: 'Prevención DS 44',
+    vigencia: '12 meses / Por cambio de revisión PTS',
+    preaviso: '30 días antes',
+    norma: 'DS N° 44 / Art. 184 Código del Trabajo',
+    preset: { u1: 30, u2: 15, u3: 7 },
+  },
+];
+
+function applyThresholdPreset(preset, label) {
+  alertThresholds.value = { ...preset };
+  info.value = `Umbrales preconfigurados para «${label}» (${preset.u1}d / ${preset.u2}d / ${preset.u3}d). Haz clic en "Guardar y sincronizar alertas" para aplicar.`;
+}
+
+function exportDocTypesAndValidityCsv() {
+  const lines = ['Seccion;Codigo_o_Categoria;Nombre_Documento_o_Hito;Vigencia_o_Vencimiento;Regla_Preaviso_o_Estado;Norma_Base'];
+  for (const row of MATRIZ_VIGENCIAS_NORMATIVAS_TOCAL) {
+    lines.push([
+      'MATRIZ VIGENCIA NORMATIVA TOCAL',
+      String(row.categoria || '').replace(/;/g, ','),
+      String(row.item || '').replace(/;/g, ','),
+      String(row.vigencia || '').replace(/;/g, ','),
+      String(row.preaviso || '').replace(/;/g, ','),
+      String(row.norma || '').replace(/;/g, ','),
+    ].join(';'));
+  }
+  for (const it of filtered.value) {
+    lines.push([
+      'CATALOGO TIPOS DOCUMENTALES',
+      it.codigo || '',
+      String(it.nombre || '').replace(/;/g, ','),
+      it.requiere_vencimiento ? 'Requiere vencimiento' : 'Permanente',
+      it.activo ? 'Activo' : 'Inactivo',
+      it.categoria || '',
+    ].join(';'));
+  }
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `catalogo_tipos_y_vigencias_normativas_tocal_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function printDocTypesAndValidityReport() {
+  const win = window.open('', '_blank', 'width=960,height=860');
+  if (!win) return;
+  const matRows = MATRIZ_VIGENCIAS_NORMATIVAS_TOCAL.map(r => `<tr>
+    <td><strong>${r.item}</strong></td>
+    <td>${r.categoria}</td>
+    <td>${r.vigencia}</td>
+    <td><strong>${r.preaviso}</strong></td>
+    <td>${r.norma}</td>
+  </tr>`).join('');
+  const typeRows = filtered.value.map(t => `<tr>
+    <td><strong>${t.nombre}</strong></td>
+    <td><code>${t.codigo}</code></td>
+    <td>${t.categoria}</td>
+    <td>${t.requiere_vencimiento ? 'Sí' : 'No'}</td>
+    <td>${t.activo ? 'Activo ✓' : 'Inactivo'}</td>
+  </tr>`).join('');
+  win.document.write(`<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Catálogo de Tipos Documentales y Vigencias Normativas — Constructora Tocal Ltda.</title>
+<style>
+  body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 11.5px; }
+  h1 { font-size: 15.5px; margin: 0 0 4px; text-transform: uppercase; }
+  .sub { color: #475569; font-size: 11px; margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+  th, td { border: 1px solid #94a3b8; padding: 5px 7px; text-align: left; }
+  th { background: #f1f5f9; font-size: 10.5px; text-transform: uppercase; }
+  .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 34px; text-align: center; }
+  .sig div { border-top: 1px solid #0f172a; padding-top: 5px; font-size: 10.5px; }
+\x3c/style>\x3c/head><body>
+  <h1>CONSTRUCTORA TOCAL LTDA. · CATÁLOGO MAESTRO DE TIPOS DOCUMENTALES Y MATRIZ DE VIGENCIAS NORMATIVAS (RF-10)</h1>
+  <div class="sub">Umbrales Activos: ${alertThresholds.value.u1}d / ${alertThresholds.value.u2}d / ${alertThresholds.value.u3}d · Emisión: ${new Date().toLocaleDateString('es-CL')}</div>
+  <h3>1. Matriz Normativa de Vigencias y Reglas de Preaviso (ACHS / Dirección del Trabajo / S11)</h3>
+  <table>
+    <thead><tr><th>Documento / Examen / Hito</th><th>Categoría</th><th>Vigencia Normativa</th><th>Regla Preaviso TOCAL</th><th>Base Legal / Mandante</th></tr></thead>
+    <tbody>${matRows}</tbody>
+  </table>
+  <h3>2. Catálogo de Tipos Documentales Registrados (${filtered.value.length})</h3>
+  <table>
+    <thead><tr><th>Nombre Tipo Documental</th><th>Código</th><th>Categoría</th><th>Control Vencimiento</th><th>Estado</th></tr></thead>
+    <tbody>${typeRows}</tbody>
+  </table>
+  <div class="sig">
+    <div><strong>Departamento de Recursos Humanos</strong><br>Iván Gajardo · Casa Matriz Linares</div>
+    <div><strong>Departamento de Prevención PDR</strong><br>Alejandro Nilo</div>
+    <div><strong>Gerencia de Operaciones TOCAL</strong><br>Mario Poblete Álvarez</div>
+  </div>
+</body></html>`);
+  win.document.close();
+  win.focus();
+  win.print();
+}
+
 // Catálogos de Prevención (Etapa 3.5 y Etapa 9)
 const trainingTypes = ref([]);
 const trainingReqs = ref([]);
@@ -43,6 +190,56 @@ const loadingPrevention = ref(false);
 const trainingTypeForm = ref({ codigo: '', nombre: '', descripcion: '', vigencia_meses: '', horas_duracion: 1, activo: true });
 const trainingReqForm = ref({ tipo_capacitacion_id: '', cargo_id: '', obra_id: '', obligatorio: true, activo: true });
 const eppCategoryForm = ref({ codigo: '', nombre: '', descripcion: '', vida_util_dias: '', activo: true });
+
+const ESTANDAR_EPP_ISP_BODEGA_TOCAL = [
+  { codigo: 'casco-dielectrico-isp', nombre: 'Casco de Seguridad Dieléctrico Clase E + Barbiquejo', vida_util_dias: 365, descripcion: 'Certificación ISP NCh 461 / ANSI Z89.1 · Obligatorio todo frente y altura' },
+  { codigo: 'calzado-seguridad-isp', nombre: 'Calzado / Botín de Seguridad Dieléctrico Puntera Composite', vida_util_dias: 180, descripcion: 'Certificación ISP NCh 772/1 · Planta anticlavos para obra civil y enfierradura' },
+  { codigo: 'arnes-altura-isp', nombre: 'Arnés Cuerpo Completo 4 Argollas + Doble Cabo de Vida con Amortiguador', vida_util_dias: 365, descripcion: 'Certificación ISP NCh 1258 · Obligatorio montaje Canopy >1,80 m' },
+  { codigo: 'lentes-uv-isp', nombre: 'Lentes de Seguridad Policarbonato Filtro UV 99.9% Antiempañante', vida_util_dias: 90, descripcion: 'Certificación ISP ANSI Z87.1 · Claro interior / Oscuro patio exterior' },
+  { codigo: 'guantes-cabritilla-hyflex', nombre: 'Guantes de Cabritilla / Nitrilo Anticorte Nivel 5', vida_util_dias: 30, descripcion: 'Certificación ISP EN 388 · Recambio contra entrega en Bodega de Obra' },
+];
+
+function applyEppStandardPreset(preset) {
+  eppCategoryForm.value = {
+    codigo: preset.codigo,
+    nombre: preset.nombre,
+    vida_util_dias: preset.vida_util_dias,
+    descripcion: preset.descripcion,
+    activo: true,
+  };
+  info.value = `Estándar ISP «${preset.nombre}» cargado en el formulario de Bodega.`;
+}
+
+function exportPreventionCatalogsCsv() {
+  const lines = ['Seccion;Codigo;Nombre_Curso_o_EPP;Vigencia_o_Vida_Util;Detalle_Norma_ISP_o_Horas;Estado'];
+  for (const tt of trainingTypes.value) {
+    lines.push([
+      'CATALOGO CAPACITACIONES Y PTS',
+      tt.codigo || '',
+      String(tt.nombre || '').replace(/;/g, ','),
+      tt.vigencia_meses ? `${tt.vigencia_meses} meses` : 'Permanente',
+      `${tt.horas_duracion || 1} hrs`,
+      tt.activo ? 'Activo' : 'Inactivo',
+    ].join(';'));
+  }
+  for (const cat of eppCategories.value) {
+    lines.push([
+      'CATALOGO EPP BODEGA ISP (2.10)',
+      cat.codigo || '',
+      String(cat.nombre || '').replace(/;/g, ','),
+      cat.vida_util_dias ? `${cat.vida_util_dias} dias` : 'Segun desgaste',
+      String(cat.descripcion || 'Certificado ISP DS 18').replace(/;/g, ','),
+      cat.activo ? 'Activo' : 'Inactivo',
+    ].join(';'));
+  }
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `catalogos_prevencion_pts_y_epp_isp_tocal_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 let seq = 0;
 const filtered = computed(() => {
@@ -224,6 +421,68 @@ async function toggleAlertRead(alerta) {
   }
 }
 
+function exportActiveAlertsCsv() {
+  if (!alertsList.value.length) return;
+  const lines = ['Detalle_Documento;Nivel_Alerta;Obra;Fecha_Vencimiento;Dias_Restantes;Estado_Lectura'];
+  for (const al of alertsList.value) {
+    lines.push([
+      String(al.titulo || '').replace(/;/g, ','),
+      al.nivel === 'vencido' ? 'Vencido' : `Por vencer (${al.umbral_dias}d)`,
+      String(al.obra_nombre || 'General').replace(/;/g, ','),
+      al.fecha_vencimiento || '',
+      al.dias_restantes ?? 0,
+      al.leida ? 'Revisada' : 'Pendiente',
+    ].join(';'));
+  }
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `alertas_activas_vencimiento_tocal_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function printActiveAlertsReport() {
+  if (!alertsList.value.length) return;
+  const win = window.open('', '_blank', 'width=940,height=840');
+  if (!win) return;
+  const rowsHtml = alertsList.value.map(al => `<tr>
+    <td><strong>${al.titulo}</strong></td>
+    <td><strong>${al.nivel === 'vencido' ? 'VENCIDO' : `Por vencer (${al.umbral_dias}d)`}</strong></td>
+    <td>${al.obra_nombre || 'General'}</td>
+    <td>${al.fecha_vencimiento} (${al.dias_restantes < 0 ? `vencido hace ${Math.abs(al.dias_restantes)}d` : `${al.dias_restantes}d`})</td>
+    <td>${al.leida ? 'Revisada ✓' : 'Pendiente'}</td>
+  </tr>`).join('');
+  win.document.write(`<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Reporte de Alertas Activas de Vencimiento Documental y Exámenes ACHS</title>
+<style>
+  body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 11.5px; }
+  h1 { font-size: 15.5px; margin: 0 0 4px; text-transform: uppercase; color: #991b1b; }
+  .sub { color: #475569; font-size: 11px; margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+  th, td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; }
+  th { background: #fef2f2; font-size: 10.5px; text-transform: uppercase; }
+  .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 38px; text-align: center; }
+  .sig div { border-top: 1px solid #0f172a; padding-top: 5px; font-size: 10.5px; }
+\x3c/style>\x3c/head><body>
+  <h1>CONSTRUCTORA TOCAL LTDA. · REPORTE DE ALERTAS ACTIVAS DE VENCIMIENTO DOCUMENTAL Y SALUD OCUPACIONAL ACHS</h1>
+  <div class="sub">Total Activas: ${alertsSummary.value.total} · Vencidos: ${alertsSummary.value.vencidos} · Próximos a Vencer: ${alertsSummary.value.por_vencer} · Emisión: ${new Date().toLocaleDateString('es-CL')}</div>
+  <table>
+    <thead><tr><th>Detalle / Documento / Examen</th><th>Nivel</th><th>Obra</th><th>Fecha Vencimiento</th><th>Estado</th></tr></thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="sig">
+    <div><strong>RR.HH. y Contratos</strong><br>Iván Gajardo / Eli</div>
+    <div><strong>Prevención de Riesgos PDR</strong><br>Alejandro Nilo</div>
+    <div><strong>Administración de Obra</strong><br>Gestión de Renovación</div>
+  </div>
+</body></html>`);
+  win.document.close();
+  win.focus();
+  win.print();
+}
+
 function newItem() { editing.value = null; form.value = emptyForm(); error.value = ''; info.value = ''; }
 function editItem(item) {
   editing.value = item.id;
@@ -296,6 +555,75 @@ watch(() => route.query.tab, qTab => {
   }
 }, { immediate: true });
 onMounted(load);
+
+const DICCIONARIO_HITOS_OBRA_FAENA_TOCAL = [
+  { codigo_hito: 'TCE', nombre_hito: 'Término Construcción Edificio y Obra Gruesa', partida_wbs_mpp: 'Fundaciones, Radieres, Albañilería/Tabiquería y Losa Tienda Pronto / Stop', cargos_asociados: 'Enfierrador, Carpintero Obra Gruesa, Albañil, Jornal Civil', verificador_ito: 'Acta Recepción Obra Gruesa Edificio firmada por ITO', indemnizacion_ley21122: '2,5 días por mes trabajado (Art. 159 N° 5 CT)' },
+  { codigo_hito: 'TIEMM', nombre_hito: 'Término Instalación Estructura Metálica Marquesina', partida_wbs_mpp: 'Montaje Columnas, Envigado Reticulado, Costaneras y Cubierta Marquesina Canopy', cargos_asociados: 'Soldador Estructural, Maestro Montajista, Rigger, Operador Camión Pluma', verificador_ito: 'Protocolo Torque y Verticalidad Marquesina aprobado por ITO', indemnizacion_ley21122: '2,5 días por mes trabajado (Art. 159 N° 5 CT)' },
+  { codigo_hito: 'TICM', nombre_hito: 'Término Instalación Combustibles y Marquesina', partida_wbs_mpp: 'Fosa Estanques, Piping UPP, Sumps, Hermeticidad 50 PSI y Revestimiento ACM', cargos_asociados: 'Maestro Piping Combustibles, Instalador SEC, Maestro Primera', verificador_ito: 'Protocolo Hermeticidad DS 160 / TC8 y Cierre Islas', indemnizacion_ley21122: '2,5 días por mes trabajado (Art. 159 N° 5 CT)' },
+  { codigo_hito: 'T.OBRA', nombre_hito: 'Término Total de Obra y Recepción Provisoria', partida_wbs_mpp: 'Terminaciones Finas, Pavimento HCV, Pintura, Aseo Final y Puesta en Marcha', cargos_asociados: 'Ceramista, Pintor, Maestro Terminaciones, Capataz, Bodeguero', verificador_ito: 'Acta de Recepción Provisoria sin Observaciones', indemnizacion_ley21122: '2,5 días por mes trabajado (Art. 159 N° 5 CT)' },
+];
+
+function exportMilestoneDictionaryCsv() {
+  const lines = ['Codigo_Hito;Nombre_Oficial_Hito;Alcance_Partidas_WBS_MPP;Cargos_Vinculados;Hito_Verificador_ITO;Regimen_Legal_Termino'];
+  for (const h of DICCIONARIO_HITOS_OBRA_FAENA_TOCAL) {
+    lines.push([
+      h.codigo_hito,
+      h.nombre_hito.replace(/;/g, ','),
+      h.partida_wbs_mpp.replace(/;/g, ','),
+      h.cargos_asociados.replace(/;/g, ','),
+      h.verificador_ito.replace(/;/g, ','),
+      h.indemnizacion_ley21122,
+    ].join(';'));
+  }
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'diccionario_maestro_hitos_contrato_obra_faena_tocal.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function printMilestoneDictionaryReport() {
+  const win = window.open('', '_blank', 'width=960,height=800');
+  if (!win) return;
+  const rowsHtml = DICCIONARIO_HITOS_OBRA_FAENA_TOCAL.map(h => `<tr>
+    <td><code><strong>${h.codigo_hito}</strong></code></td>
+    <td><strong>${h.nombre_hito}</strong></td>
+    <td>${h.partida_wbs_mpp}</td>
+    <td>${h.cargos_asociados}</td>
+    <td>${h.verificador_ito}</td>
+    <td><strong>${h.indemnizacion_ley21122}</strong></td>
+  </tr>`).join('');
+  win.document.write(`<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Diccionario Maestro de Hitos Contractuales por Obra o Faena (Ley N° 21.122) — TOCAL</title>
+<style>
+  @page { size: A4 landscape; margin: 12mm; }
+  body { font-family: Arial, sans-serif; color: #0f172a; margin: 20px; font-size: 11.5px; }
+  h1 { font-size: 15.5px; margin: 0 0 4px; text-transform: uppercase; }
+  .sub { color: #475569; font-size: 11px; margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+  th, td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; }
+  th { background: #f1f5f9; font-size: 10.5px; text-transform: uppercase; }
+  .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 38px; text-align: center; }
+  .sig div { border-top: 1px solid #0f172a; padding-top: 5px; font-size: 10.5px; }
+\x3c/style>\x3c/head><body>
+  <h1>CONSTRUCTORA TOCAL LTDA. · CATÁLOGO MAESTRO DE HITOS CONTRACTUALES POR OBRA O FAENA (ART. 159 N° 5 CT / LEY N° 21.122)</h1>
+  <div class="sub">Fuentes Oficiales: <code>CONTRATO DE TRABAJO.doc</code> · <code>PLANILLA PERSONAL OBRA.xlsx</code> · <code>FINIQUITO.docx</code></div>
+  <table>
+    <thead><tr><th>Código</th><th>Nombre del Hito Contractual</th><th>Partidas WBS MS Project (.mpp)</th><th>Cargos Asociados</th><th>Verificador Objetivo de Término</th><th>Régimen Ley 21.122</th></tr></thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="sig">
+    <div><strong>Subgerencia Recursos Humanos</strong><br>Iván Gajardo · Casa Matriz Linares</div>
+    <div><strong>Gerencia de Proyectos</strong><br>Gonzalo Castillo</div>
+    <div><strong>Gerencia General TOCAL</strong><br>Don Julio Robert Maturana</div>
+  </div>
+</body></html>`);
+  win.document.close();
+  win.focus();
+  win.print();
+}
 </script>
 
 <template>
@@ -305,9 +633,17 @@ onMounted(load);
         <h1>Ajustes y mantenedores</h1>
         <p>Administra los catálogos documentales, requisitos, prevención y parámetros operacionales de la empresa seleccionada.</p>
       </div>
-      <button v-if="canCreate" type="button" class="btn btn-primary" :disabled="saving || loading" @click="seedBaseCatalogs">
-        Cargar catálogos base TOCAL
-      </button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-ghost" @click="printDocTypesAndValidityReport">
+          🖨️ Imprimir Catálogo y Vigencias (PDF)
+        </button>
+        <button type="button" class="btn btn-ghost" @click="exportDocTypesAndValidityCsv">
+          📥 Exportar Catálogo (CSV)
+        </button>
+        <button v-if="canCreate" type="button" class="btn btn-primary" :disabled="saving || loading" @click="seedBaseCatalogs">
+          Cargar catálogos base TOCAL
+        </button>
+      </div>
     </header>
     <div class="maint-layout">
       <aside class="card maint-aside">
@@ -448,6 +784,19 @@ onMounted(load);
       <div v-else-if="activeTab==='epp'" class="stack" style="min-width:0">
         <details v-if="canCreate" class="create-drawer">
           <summary class="create-drawer__trigger">Crear nueva categoría de EPP</summary>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
+            <small style="width:100%;font-weight:700;font-size:11.5px;color:#0f172a">⚡ Cargar Estándar Oficial de Bodega de Obra (`BODEGUERO DE OBRA.doc` + Estudio EPP ISP 2.10 S11):</small>
+            <button
+              v-for="ep in ESTANDAR_EPP_ISP_BODEGA_TOCAL"
+              :key="ep.codigo"
+              type="button"
+              class="btn btn-ghost btn-sm"
+              style="font-size:11.5px;padding:3px 8px"
+              @click="applyEppStandardPreset(ep)"
+            >
+              + {{ ep.nombre.split('+')[0].trim() }}
+            </button>
+          </div>
           <form @submit.prevent="saveEppCategory">
             <div class="maint-grid">
               <label>Código <input v-model.trim="eppCategoryForm.codigo" required placeholder="casco-seguridad" /></label>
@@ -459,7 +808,12 @@ onMounted(load);
           </form>
         </details>
         <div class="card maint-content">
-          <h2>Categorías de Elementos de Protección Personal (EPP)</h2>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <h2 style="margin:0">Categorías de Elementos de Protección Personal (EPP)</h2>
+            <button type="button" class="btn btn-ghost btn-sm" @click="exportPreventionCatalogsCsv">
+              📥 Exportar Catálogo EPP y PTS (CSV)
+            </button>
+          </div>
           <p class="maint-muted">Catálogo de EPP utilizado para registrar entregas y controlar reposiciones.</p>
           <p v-if="error" role="alert" class="maint-error">{{ error }}</p>
           <p v-if="info" role="status" class="maint-success">{{ info }}</p>
@@ -478,6 +832,67 @@ onMounted(load);
       </div>
 
       <div v-else-if="activeTab==='alertas'" class="stack" style="min-width:0">
+        <div class="card maint-content">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+            <div>
+              <h2 style="margin:0">Matriz Normativa de Vigencias y Reglas de Preaviso TOCAL</h2>
+              <p class="maint-muted" style="margin:4px 0 0">
+                Estándar operacional levantado con Prevención (Alejandro Nilo) y RR.HH. (Iván Gajardo): exámenes ACHS (60d), documental mensual (30d), Planilla de Contratos (7d) y firma Art. 9° CT (5d).
+              </p>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button
+                v-if="canConfigureAlerts"
+                type="button"
+                class="btn btn-ghost btn-sm"
+                @click="applyThresholdPreset({ u1: 60, u2: 30, u3: 7 }, 'Estándar Integral ACHS + RR.HH. (60d / 30d / 7d)')"
+              >
+                ⚡ Aplicar Estándar Integral (60d / 30d / 7d)
+              </button>
+              <button
+                v-if="canConfigureAlerts"
+                type="button"
+                class="btn btn-ghost btn-sm"
+                @click="applyThresholdPreset({ u1: 30, u2: 15, u3: 5 }, 'Estándar Contratos y Firma Legal (30d / 15d / 5d)')"
+              >
+                📋 Aplicar Estándar RR.HH. (30d / 15d / 5d)
+              </button>
+            </div>
+          </div>
+          <div class="maint-table-wrap">
+            <table class="maint-table">
+              <thead>
+                <tr>
+                  <th>Documento / Examen / Hito</th>
+                  <th>Categoría</th>
+                  <th>Vigencia Normativa</th>
+                  <th>Regla de Preaviso TOCAL</th>
+                  <th>Base Legal / Mandante</th>
+                  <th v-if="canConfigureAlerts">Usar Umbrales</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in MATRIZ_VIGENCIAS_NORMATIVAS_TOCAL" :key="row.item">
+                  <td><strong>{{ row.item }}</strong></td>
+                  <td>{{ row.categoria }}</td>
+                  <td><span class="badge">{{ row.vigencia }}</span></td>
+                  <td style="color:#b45309;font-weight:600">{{ row.preaviso }}</td>
+                  <td class="maint-muted">{{ row.norma }}</td>
+                  <td v-if="canConfigureAlerts">
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-sm"
+                      @click="applyThresholdPreset(row.preset, row.item)"
+                    >
+                      {{ row.preset.u1 }}/{{ row.preset.u2 }}/{{ row.preset.u3 }}d
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         <form class="card maint-content" @submit.prevent="saveAlertConfig">
           <h2>Parámetros de alertas de vencimiento</h2>
           <p class="maint-muted">Configura los días de anticipación para generar alertas preventivas de documentos por vencer.</p>
@@ -503,7 +918,17 @@ onMounted(load);
         </form>
 
         <div class="card maint-content">
-          <h2>Alertas activas de vencimiento</h2>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <h2 style="margin:0">Alertas activas de vencimiento</h2>
+            <div v-if="alertsList.length" style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-ghost btn-sm" @click="printActiveAlertsReport">
+                🖨️ Imprimir Alertas Activas (PDF)
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" @click="exportActiveAlertsCsv">
+                📥 Exportar Alertas (CSV)
+              </button>
+            </div>
+          </div>
           <p class="maint-muted">
             Activas: <strong>{{ alertsSummary.total }}</strong> ·
             No leídas: <strong>{{ alertsSummary.no_leidas }}</strong> ·
@@ -540,6 +965,51 @@ onMounted(load);
               </tbody>
             </table>
           </div>
+        </div>
+      </div>
+
+      <!-- FASE 40 BLOQUE 4: DICCIONARIO MAESTRO DE HITOS CONTRACTUALES POR OBRA O FAENA (TCE · TIEMM · TICM · T.OBRA — LEY N° 21.122) -->
+      <div class="card maint-content" style="grid-column:1 / -1;border-left:4px solid #ea580c">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+          <div>
+            <div class="eyebrow">ESTÁNDAR JURÍDICO-LABORAL TOCAL · `CONTRATO DE TRABAJO.doc` · `PLANILLA PERSONAL OBRA.xlsx` · `LEY N° 21.122`</div>
+            <h2 style="margin:4px 0 0">Diccionario Maestro de Hitos de Término de Contrato por Obra o Faena (`TCE · TIEMM · TICM · T.OBRA`)</h2>
+            <p class="maint-muted" style="margin:4px 0 0">
+              Definición objetiva y auditable de cada hito constructivo para respaldar la causal del <strong>Art. 159 N° 5 del Código del Trabajo</strong> ante la Dirección del Trabajo.
+            </p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-ghost btn-sm" @click="printMilestoneDictionaryReport">
+              🖨️ Catálogo Hitos Ley 21.122 (PDF)
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="exportMilestoneDictionaryCsv">
+              📥 Exportar Hitos (CSV)
+            </button>
+          </div>
+        </div>
+        <div class="maint-table-wrap">
+          <table class="maint-table">
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Hito Contractual Oficial</th>
+                <th>Partidas Constructivas (`WBS .mpp`)</th>
+                <th>Especialidades / Cargos</th>
+                <th>Evidencia Objetiva de Cierre</th>
+                <th>Indemnización (`Ley 21.122`)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="ht in DICCIONARIO_HITOS_OBRA_FAENA_TOCAL" :key="ht.codigo_hito">
+                <td><code><strong>{{ ht.codigo_hito }}</strong></code></td>
+                <td><strong>{{ ht.nombre_hito }}</strong></td>
+                <td>{{ ht.partida_wbs_mpp }}</td>
+                <td>{{ ht.cargos_asociados }}</td>
+                <td class="maint-muted">{{ ht.verificador_ito }}</td>
+                <td><span class="badge" style="background:#dcfce7;color:#166534;font-weight:700">{{ ht.indemnizacion_ley21122 }}</span></td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

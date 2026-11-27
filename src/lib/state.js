@@ -40,8 +40,10 @@ export function canGlobal(permission) {
 }
 
 export function canAccessSales() {
-  // El backend restringe ventas globales a usuarios legacy de gerencia.
-  return Boolean(state.user?.role === 'gerencia' && state.rbac === false);
+  if (state.rbac) {
+    return can('ventas.ver') || can('ventas.editar');
+  }
+  return Boolean(state.user?.role === 'gerencia');
 }
 
 export async function loadPermissions() {

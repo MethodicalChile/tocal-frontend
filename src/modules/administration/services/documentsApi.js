@@ -166,4 +166,33 @@ export const documentsApi = {
   createChecklist: (empresaId, data) => api.post(`${root(empresaId)}/checklists/`, data),
   dossierFufDs44: (empresaId, obraId = null) =>
     api.get(`${root(empresaId)}/dossier-fuf-ds44/${obraId ? `?obra_id=${encodeURIComponent(obraId)}` : ''}`),
+
+  // Bloques 1, 2 y 3: Ciclo Laboral / Finiquitos, Accidentes / Simulador DS 67 y Matriz MPS / Subcontratos F30
+  workerLaborCycle: (empresaId, trabajadorId, params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.causal) qs.set('causal', params.causal);
+    if (params.fecha_termino) qs.set('fecha_termino', params.fecha_termino);
+    if (params.dias_vacaciones_tomados !== undefined) qs.set('dias_vacaciones_tomados', String(params.dias_vacaciones_tomados));
+    const query = qs.toString();
+    return api.get(`${root(empresaId)}/trabajadores/${worker(trabajadorId)}/ciclo-laboral/${query ? `?${query}` : ''}`);
+  },
+  saveWorkerLaborCycle: (empresaId, trabajadorId, data = {}) =>
+    api.post(`${root(empresaId)}/trabajadores/${worker(trabajadorId)}/ciclo-laboral/`, data),
+  accidentsDs67: (empresaId, params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.promedio_trabajadores) qs.set('promedio_trabajadores', String(params.promedio_trabajadores));
+    if (params.obra_id) qs.set('obra_id', String(params.obra_id));
+    const query = qs.toString();
+    return api.get(`${root(empresaId)}/accidentes-ds67/${query ? `?${query}` : ''}`);
+  },
+  createAccidentDs67: (empresaId, data = {}) =>
+    api.post(`${root(empresaId)}/accidentes-ds67/`, data),
+  mpsAuditAndSubcontractors: (empresaId, obraId = null) =>
+    api.get(`${root(empresaId)}/auditoria-mps-subcontratos/${obraId ? `?obra_id=${encodeURIComponent(obraId)}` : ''}`),
+  saveSubcontractor: (empresaId, data = {}) =>
+    api.post(`${root(empresaId)}/auditoria-mps-subcontratos/`, data),
+  trainingGanttAndMutual: empresaId =>
+    api.get(`${root(empresaId)}/carta-gantt-capacitaciones/`),
+  toggleTrainingGanttMonth: (empresaId, data = {}) =>
+    api.post(`${root(empresaId)}/carta-gantt-capacitaciones/`, data),
 };

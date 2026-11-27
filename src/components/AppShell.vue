@@ -15,6 +15,7 @@ import {
 } from 'vue-router';
 
 import {
+  Home,
   LayoutDashboard,
   TrendingUp,
   Building2,
@@ -24,12 +25,16 @@ import {
   Calendar,
   LogOut,
   ChevronRight,
+  ChevronDown,
   X,
   Shield,
   ShieldCheck,
   Users,
   Settings,
   Bell,
+  FileCheck2,
+  Briefcase,
+  Info,
 } from 'lucide-vue-next';
 
 import {
@@ -249,41 +254,45 @@ const matches = computed(() => {
   if (canViewSales.value) {
     items.push(
       {
-        name: 'Ventas',
+        name: 'Ventas · Backlog Comercial y Fondo de Retenciones 5%',
         url: '/ventas',
       },
       {
-        name: 'Libro de ventas',
+        name: 'Libro de ventas · Conciliación SII / Ondac (CSV y PDF)',
         url: '/ventas/documentos',
+      },
+      {
+        name: 'Calculadora Proforma EDP (UF ↔ CLP, Retención 5%, Anticipo 10%)',
+        url: '/ventas/documentos/nuevo',
       }
     );
   }
 
   if (canViewAccess.value) {
     items.push({
-      name: 'Roles y permisos',
+      name: 'Roles, permisos RBAC y Organigrama Oficial TOCAL',
       url: '/administracion/accesos',
     });
   }
 
   if (canViewWorks.value) {
     items.push({
-      name: 'Administrar obras',
+      name: 'Administrar obras · Plantillas Tipología EDS/Retail/Vialidad',
       url: '/administracion/obras',
     });
   }
 
   if (canViewSettings.value) {
-    items.push({ name: 'Empresa, equipos y checklists', url: '/administracion/empresa-equipos' });
-    items.push({ name: 'Consulta rápida en terreno (RF-15)', url: '/administracion/consulta-terreno' });
-    items.push({ name: 'Checklists e inspecciones digitales (RF-12)', url: '/administracion/empresa-equipos?tab=checklists' });
-    items.push({ name: 'Dossier Fiscalización FUF / DS 44 (RF-16)', url: '/administracion/dossier-fiscalizacion' });
-    items.push({ name: 'Ajustes y mantenedores', url: '/administracion/ajustes' });
+    items.push({ name: 'Empresa, equipos, Hoja de Vida Maquinaria y Pase Cabina S11', url: '/administracion/empresa-equipos' });
+    items.push({ name: 'Consulta rápida en terreno · QR, Charla 5M y Nómina Portería (RF-15)', url: '/administracion/consulta-terreno' });
+    items.push({ name: 'Checklists RF-12, Código de Colores Eléctrico SEC y Permisos PTW 4.2', url: '/administracion/empresa-equipos?tab=checklists' });
+    items.push({ name: 'Dossier Fiscalización FUF / DS 44, Anexo 1 MPS, F30-1, Protocolos MINSAL y Gantt Anual (RF-16)', url: '/administracion/dossier-fiscalizacion' });
+    items.push({ name: 'Ajustes, Matriz de Vigencias ACHS, Estándar EPP ISP 2.10 y Requisitos Documentales', url: '/administracion/ajustes' });
   }
 
   if (canViewWorkers.value) {
     items.push({
-      name: 'Trabajadores, cargos y «Hombre Nuevo» (RF-06)',
+      name: 'Trabajadores · Ficha Tocal, Pre-Cierre Día 25, Planilla Eli, 12 Descriptores 2.2 y Bolsa Multi-Ciclo',
       url: '/administracion/trabajadores',
     });
   }
@@ -518,19 +527,15 @@ onBeforeUnmount(() => {
 
         <!-- GENERAL -->
         <nav
-          class="side-nav"
+          class="side-nav side-nav--primary"
           aria-label="Navegación principal"
         >
-          <div class="side-nav__label">
-            General
-          </div>
-
           <RouterLink
             to="/"
             class="side-link"
             :class="{ 'is-active': route.path === '/' }"
           >
-            <LayoutDashboard :size="18" />
+            <Home :size="18" />
             <span class="side-link__text">
               Panel general
             </span>
@@ -570,7 +575,7 @@ onBeforeUnmount(() => {
               'is-inactive': !item.activa
             }"
           >
-            <Building2 :size="18" />
+            <Building2 :size="17" />
             <span class="side-link__text">
               {{ item.nombre }}
             </span>
@@ -608,7 +613,7 @@ onBeforeUnmount(() => {
                 route.path === '/administracion/accesos'
             }"
           >
-            <ShieldCheck :size="18" />
+            <ShieldCheck :size="17" />
             <span class="side-link__text">
               Roles y permisos
             </span>
@@ -623,7 +628,7 @@ onBeforeUnmount(() => {
                 route.path === '/administracion/obras'
             }"
           >
-            <Building2 :size="18" />
+            <Building2 :size="17" />
             <span class="side-link__text">
               Administrar obras
             </span>
@@ -635,10 +640,10 @@ onBeforeUnmount(() => {
             class="side-link"
             :class="{
               'is-active':
-                route.path === '/administracion/trabajadores'
+                route.path.startsWith('/administracion/trabajadores')
             }"
           >
-            <Users :size="18" />
+            <Users :size="17" />
             <span class="side-link__text">
               Trabajadores y cargos
             </span>
@@ -649,7 +654,7 @@ onBeforeUnmount(() => {
             class="side-link"
             :class="{ 'is-active': route.path === '/administracion/empresa-equipos' }"
           >
-            <Building2 :size="18" />
+            <Briefcase :size="17" />
             <span class="side-link__text">Empresa y equipos</span>
           </RouterLink>
           <RouterLink
@@ -658,7 +663,7 @@ onBeforeUnmount(() => {
             class="side-link"
             :class="{ 'is-active': route.path === '/administracion/consulta-terreno' }"
           >
-            <Search :size="18" />
+            <Search :size="17" />
             <span class="side-link__text">Consulta en terreno</span>
           </RouterLink>
           <RouterLink
@@ -667,7 +672,7 @@ onBeforeUnmount(() => {
             class="side-link"
             :class="{ 'is-active': route.path === '/administracion/dossier-fiscalizacion' }"
           >
-            <ShieldCheck :size="18" />
+            <FileCheck2 :size="17" />
             <span class="side-link__text">Dossier FUF / DS 44</span>
           </RouterLink>
           <RouterLink
@@ -676,7 +681,7 @@ onBeforeUnmount(() => {
             class="side-link"
             :class="{ 'is-active': route.path === '/administracion/ajustes' }"
           >
-            <Settings :size="18" />
+            <Settings :size="17" />
             <span class="side-link__text">Ajustes y mantenedores</span>
           </RouterLink>
         </nav>
@@ -697,7 +702,7 @@ onBeforeUnmount(() => {
               'is-active': route.path === '/privacidad'
             }"
           >
-            <Shield :size="18" />
+            <Info :size="17" />
             <span class="side-link__text">
               Privacidad
             </span>
@@ -708,24 +713,24 @@ onBeforeUnmount(() => {
       <!-- USUARIO -->
       <div class="side-user">
         <span class="avatar">
-          {{ state.user?.name?.slice(0, 2)?.toUpperCase() }}
+          {{ userInitials }}
         </span>
 
         <div class="side-user__meta">
-          <strong>{{ state.user?.name }}</strong>
+          <strong>{{ state.user?.name || 'Administrador General' }}</strong>
 
           <small>
-            {{ state.user?.role?.replaceAll('_', ' ') }}
+            {{ state.user?.role?.replaceAll('_', ' ') || 'gerencia' }}
           </small>
         </div>
 
         <button
-          class="btn btn-ghost btn-icon btn-sm"
+          class="btn btn-ghost btn-icon btn-sm side-user__logout"
           aria-label="Cerrar sesión"
           title="Cerrar sesión"
           @click="signOut"
         >
-          <LogOut :size="18" />
+          <ChevronDown :size="16" />
         </button>
       </div>
     </aside>
@@ -762,22 +767,15 @@ onBeforeUnmount(() => {
 
         <!-- BREADCRUMBS -->
         <nav class="crumbs" aria-label="Ruta">
-          <span class="crumbs__root">
-            Tocal
-          </span>
-
-          <ChevronRight :size="14" />
-
-          <span
-            v-if="obra"
-            class="crumbs__step"
-          >
-            Obras
-            <ChevronRight
-              :size="14"
-              style="display:inline"
-            />
-          </span>
+          <template v-if="obra">
+            <span class="crumbs__step">
+              Obras
+              <ChevronRight
+                :size="14"
+                style="display:inline"
+              />
+            </span>
+          </template>
 
           <span class="crumbs__current">
             {{ title }}
@@ -789,14 +787,8 @@ onBeforeUnmount(() => {
           <!-- SELECTOR MULTIEMPRESA -->
           <label
             class="company-picker"
-            style="
-              display:flex;
-              align-items:center;
-              gap:6px;
-              font-size:12px;
-            "
           >
-            Empresa
+            <span class="company-picker__label">Empresa</span>
 
             <select
               :value="state.activeCompanyId || ''"
@@ -805,13 +797,7 @@ onBeforeUnmount(() => {
                 !state.companies.length
               "
               aria-label="Empresa activa"
-              style="
-                max-width:240px;
-                padding:6px 32px 6px 12px;
-                border-radius:9px;
-                font-weight:600;
-                text-overflow:ellipsis;
-              "
+              class="company-picker__select"
               @change="changeCompany"
             >
               <option
@@ -836,14 +822,14 @@ onBeforeUnmount(() => {
             class="search-trigger"
             @click="searchOpen = true"
           >
-            <Search :size="16" />
+            <Search :size="15" />
 
             <span class="search-trigger__text">
-              Buscar obra o módulo
+              Buscar obra o módulo...
             </span>
 
             <kbd class="kbd">
-              Ctrl K
+              Ctrl + K
             </kbd>
           </button>
 
@@ -851,16 +837,15 @@ onBeforeUnmount(() => {
           <div v-if="canViewSettings" class="profile-menu-wrap">
             <button
               type="button"
-              class="btn btn-ghost btn-sm"
-              style="position:relative;display:inline-flex;align-items:center;gap:6px"
+              class="topbar-icon-btn"
               title="Alertas de vencimiento documental"
               aria-label="Alertas de vencimiento documental"
               @click="profileOpen = false; alertsOpen = !alertsOpen"
             >
-              <Bell :size="16" />
+              <Bell :size="17" />
               <span
                 v-if="unreadAlertsCount > 0"
-                style="background:#dc2626;color:#fff;font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px"
+                class="topbar-icon-btn__badge"
               >
                 {{ unreadAlertsCount }}
               </span>
@@ -947,17 +932,13 @@ onBeforeUnmount(() => {
           <div class="profile-menu-wrap">
             <button
               type="button"
-              class="profile-trigger"
+              class="profile-trigger profile-trigger--avatar-only"
               :aria-expanded="profileOpen"
               aria-label="Menú de perfil de usuario"
+              :title="state.user?.name || 'Mi cuenta'"
               @click="toggleProfileMenu"
             >
               <span class="profile-trigger__avatar">{{ userInitials }}</span>
-              <span class="profile-trigger__meta">
-                <strong>{{ state.user?.name || 'Mi cuenta' }}</strong>
-                <small>{{ state.user?.role?.replaceAll('_', ' ') || 'Usuario' }}</small>
-              </span>
-              <span class="profile-trigger__chevron" aria-hidden="true">▾</span>
             </button>
 
             <div

@@ -218,6 +218,54 @@ const auditStats = computed(() => {
 const auditEntities = computed(() => [...new Set(auditLogs.value.map(l => l.entidad).filter(Boolean))].sort());
 const selectedRoleId = ref(''), selectedPermissions = ref([]), expandedMemberId = ref(null);
 const newRole = ref({ codigo: '', nombre: '', descripcion: '' });
+
+const ROLES_ORGANIGRAMA_TOCAL = [
+  {
+    codigo: 'gerente_proyectos',
+    nombre: 'Gerente de Proyectos / Operaciones',
+    referente: 'Gonzalo Castillo (Casa Matriz / Terreno)',
+    descripcion: 'Visación ejecutiva 3/3 de Informes Semanales, control de Sacos de Plata Ondac/iConstruye, Curva S y Bitácora de Visitas a Terreno.',
+  },
+  {
+    codigo: 'jefe_prevencion_pdr',
+    nombre: 'Jefe Depto. Prevención de Riesgos (PDR)',
+    referente: 'Alejandro Nilo / Mario Poblete (Corporativo y Terreno)',
+    descripcion: 'Aprobación de PTS con triple firma, control DS 44 / DS 67 ACHS, Dossier FUF de fiscalización, vigilancia MINSAL y habilitación preventiva.',
+  },
+  {
+    codigo: 'jefe_rrhh_personal',
+    nombre: 'Jefe RR.HH. y Administración Personal',
+    referente: 'Iván Gajardo / Eli (Casa Matriz Linares)',
+    descripcion: 'Gestión de Ficha Tocal, Contratos y Anexos (Semáforo 5-7 días), Corte Día 25, Finiquitos Ley 21.122 y F30/F30-1 de Subcontratos.',
+  },
+  {
+    codigo: 'administrador_obra',
+    nombre: 'Administrador de Contrato en Obra',
+    referente: 'Descriptor Oficial 2.2 Administrador de Obra',
+    descripcion: 'Elaboración de Informe Semanal (Paso 1/3), Estados de Pago (EDP), Adicionales, RDI con ITO y cierre de compromisos de terreno.',
+  },
+  {
+    codigo: 'oficina_tecnica_obra',
+    nombre: 'Encargado de Oficina Técnica',
+    referente: 'Descriptor Oficial Encargado Oficina Técnica',
+    descripcion: 'Revisión técnica 2/3 del Informe Semanal, actualización de Curva S MS Project, control de RDI (SLA 10 días) y cubicaciones de adicionales.',
+  },
+  {
+    codigo: 'bodeguero_obra',
+    nombre: 'Bodeguero de Obra y Control EPP',
+    referente: 'Descriptor Oficial Bodeguero de Obra',
+    descripcion: 'Entrega nominativa de EPP certificados ISP, custodia de herramientas de cargo y control de código de colores mensual de extensiones.',
+  },
+];
+
+function applyRolePreset(tpl) {
+  newRole.value = {
+    codigo: tpl.codigo,
+    nombre: tpl.nombre,
+    descripcion: `${tpl.descripcion} (${tpl.referente})`,
+  };
+  message.value = `Plantilla de rol «${tpl.nombre}» cargada en el formulario.`;
+}
 const newMemberId = ref('');
 const newUser = ref({ nombre: '', email: '', password: '', rol_id: '', obra_id: '', crear_trabajador: false, rut: '' });
 const assignmentForm = ref({ usuario_id: '', rol_id: '', obra_id: '' });
@@ -356,6 +404,83 @@ function exportAuditCsv() {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+function exportRbacMatrixCsv() {
+  const lines = ['Seccion;Rol_o_Usuario;Codigo_o_Correo;Alcance_Obra;Permisos_o_Detalle'];
+  for (const r of roles.value) {
+    lines.push([
+      'ROL RBAC',
+      String(r.nombre || '').replace(/;/g, ','),
+      r.codigo || '',
+      'Corporativo / Obra',
+      String((r.permisos || []).join(', ')).replace(/;/g, ','),
+    ].join(';'));
+  }
+  for (const a of assignments.value) {
+    lines.push([
+      'ASIGNACION USUARIO',
+      String(usernames.value[String(a.usuario_id)] || a.usuario_id).replace(/;/g, ','),
+      String(a.rol || '').replace(/;/g, ','),
+      String(obraNames.value[String(a.obra_id)] || a.obra_id || 'Todas las obras').replace(/;/g, ','),
+      'Vigente',
+    ].join(';'));
+  }
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `matriz_roles_y_accesos_rbac_tocal_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function printRbacMatrixReport() {
+  const win = window.open('', '_blank', 'width=980,height=860');
+  if (!win) return;
+  const roleRows = roles.value.map(r => `<tr>
+    <td><strong>${r.nombre}</strong><br><small><code>${r.codigo}</code></small></td>
+    <td>${r.descripcion || 'Perfil de seguridad RBAC'}</td>
+    <td><small>${(r.permisos || []).join(', ') || 'Sin permisos asignados'}</small></td>
+  </tr>`).join('');
+  const asigRows = assignments.value.map(a => `<tr>
+    <td><strong>${usernames.value[String(a.usuario_id)] || a.usuario_id}</strong></td>
+    <td><code>${a.rol}</code></td>
+    <td>${obraNames.value[String(a.obra_id)] || a.obra_id || 'Alcance Global Empresa'}</td>
+  </tr>`).join('') || '<tr><td colspan="3">Sin asignaciones específicas registradas</td></tr>';
+  win.document.write(`<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Matriz de Roles, Permisos RBAC y Estructura Organizacional — Constructora Tocal Ltda.</title>
+<style>
+  body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 11.5px; }
+  h1 { font-size: 15.5px; margin: 0 0 4px; text-transform: uppercase; }
+  .sub { color: #475569; font-size: 11px; margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+  th, td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; }
+  th { background: #f1f5f9; font-size: 10.5px; text-transform: uppercase; }
+  .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 36px; text-align: center; }
+  .sig div { border-top: 1px solid #0f172a; padding-top: 5px; font-size: 10.5px; }
+\x3c/style>\x3c/head><body>
+  <h1>CONSTRUCTORA TOCAL LTDA. · MATRIZ DE ROLES, PERMISOS RBAC Y SEGREGACIÓN DE FUNCIONES (ORGANIGRAMA OFICIAL)</h1>
+  <div class="sub">RUT: 76.022.955-5 · Representante Legal: Don Julio Robert Maturana · Roles Configurados: ${roles.value.length} · Miembros Activos: ${members.value.length}</div>
+  <h3>1. Perfiles de Seguridad y Matriz de Permisos por Rol</h3>
+  <table>
+    <thead><tr><th style="width:24%">Rol / Código</th><th style="width:32%">Responsabilidad Organizacional</th><th>Permisos Autorizados</th></tr></thead>
+    <tbody>${roleRows}</tbody>
+  </table>
+  <h3>2. Asignaciones de Acceso por Usuario y Alcance de Obra</h3>
+  <table>
+    <thead><tr><th>Usuario / Colaborador</th><th>Rol Asignado</th><th>Alcance Territorial / Obra</th></tr></thead>
+    <tbody>${asigRows}</tbody>
+  </table>
+  <div class="sig">
+    <div><strong>Subgerencia Administración y TI</strong><br>Control de Accesos y Segregación RBAC</div>
+    <div><strong>Gerencia de Operaciones</strong><br>Mario Poblete Álvarez</div>
+    <div><strong>Gerencia General / Representante Legal</strong><br>Don Julio Robert Maturana</div>
+  </div>
+</body></html>`);
+  win.document.close();
+  win.focus();
+  win.print();
+}
 onMounted(load);
 watch(companyId, () => { roles.value=[]; permissions.value=[]; members.value=[]; assignments.value=[]; auditLogs.value=[]; allowed.value=false; canManage.value=false; if(companyId.value) load(); });
 </script>
@@ -364,7 +489,11 @@ watch(companyId, () => { roles.value=[]; permissions.value=[]; members.value=[];
   <section class="authorization-admin">
     <header class="authorization-admin__header">
       <div><h1>Empresa, usuarios, roles y permisos</h1><p>Administración general de la empresa, membresías, control de acceso RBAC y auditoría.</p></div>
-      <button class="btn btn-ghost" type="button" :disabled="loading || working" @click="load">Actualizar</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-ghost" type="button" @click="printRbacMatrixReport">🖨️ Imprimir Matriz RBAC (PDF)</button>
+        <button class="btn btn-ghost" type="button" @click="exportRbacMatrixCsv">📥 Exportar Roles y Accesos (CSV)</button>
+        <button class="btn btn-ghost" type="button" :disabled="loading || working" @click="load">Actualizar</button>
+      </div>
     </header>
     <p v-if="error" class="authorization-admin__error" role="alert">{{ error }}</p>
     <p v-if="message" class="authorization-admin__success" role="status">{{ message }}</p>
@@ -399,6 +528,20 @@ watch(companyId, () => { roles.value=[]; permissions.value=[]; members.value=[];
               <label class="authorization-admin__check"><input v-model="companyForm.activa" type="checkbox" :disabled="!canEditCompany || working" /><span>Empresa activa</span></label>
               <button v-if="canEditCompany" class="btn btn-primary" type="submit" :disabled="working">Guardar cambios de empresa</button>
             </form>
+
+            <div style="margin-top:16px;padding:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:12.5px">
+              <strong style="display:block;color:#0f172a;margin-bottom:6px">
+                🏛️ Ficha Legal y Centros de Trabajo Oficiales (`CONTRATO DE TRABAJO.doc` + `Levantamiento ACHS`)
+              </strong>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;color:#334155">
+                <div><small class="muted">Razón Social:</small><br /><strong>CONSTRUCTORA TOCAL LTDA.</strong></div>
+                <div><small class="muted">RUT / Giro:</small><br /><strong>76.022.955-5 · Obras Civiles y Montaje</strong></div>
+                <div><small class="muted">Representante Legal:</small><br /><strong>Don JULIO ROBERT MATURANA (10.210.758-6)</strong></div>
+                <div><small class="muted">Domicilio Legal (Casa Matriz):</small><br /><strong>Fundo La Granja, Lote 10, Of. B, Linares</strong></div>
+                <div><small class="muted">Sucursal / Operaciones:</small><br /><strong>Oficina Técnica Santiago + Agencias Obra</strong></div>
+                <div><small class="muted">Correo Notificaciones DT:</small><br /><strong>constructora@tocal.cl (Ley N° 21.327)</strong></div>
+              </div>
+            </div>
           </template>
           <p v-else>No fue posible cargar el detalle de la empresa activa.</p>
         </div>
@@ -432,7 +575,20 @@ watch(companyId, () => { roles.value=[]; permissions.value=[]; members.value=[];
         <div class="card authorization-admin__pane">
           <h2>Roles de la empresa</h2>
           <details v-if="canManage" class="create-drawer" style="margin:10px 0 14px">
-            <summary class="create-drawer__trigger">Crear nuevo rol</summary>
+            <summary class="create-drawer__trigger">Crear nuevo rol (o usar plantilla del Organigrama TOCAL)</summary>
+            <div style="margin:8px 0 10px;display:flex;gap:6px;flex-wrap:wrap">
+              <small style="width:100%;color:#64748b;font-size:11.5px">Cargar perfil del Organigrama TOCAL en 1 clic:</small>
+              <button
+                v-for="tpl in ROLES_ORGANIGRAMA_TOCAL"
+                :key="tpl.codigo"
+                type="button"
+                class="btn btn-ghost btn-sm"
+                style="font-size:11.5px;padding:3px 8px"
+                @click="applyRolePreset(tpl)"
+              >
+                + {{ tpl.nombre }}
+              </button>
+            </div>
             <form class="authorization-admin__form" style="margin-top:4px" @submit.prevent="createRole">
               <label>Código<input v-model.trim="newRole.codigo" required maxlength="100" placeholder="prevencionista" /></label>
               <label>Nombre<input v-model.trim="newRole.nombre" required maxlength="150" placeholder="Prevencionista" /></label>

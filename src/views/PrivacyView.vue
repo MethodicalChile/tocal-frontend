@@ -29,6 +29,101 @@ const statusLabels = {
   rechazada: 'Rechazada con fundamento',
 };
 
+const MATRIZ_CONSERVACION_LEGAL_TOCAL = [
+  {
+    documento: 'Contrato de Trabajo, Anexos por Hito (T.OBRA/TICM) y Liquidaciones',
+    plazo_conservacion: '5 años desde término de relación laboral',
+    fundamento: 'Art. 510 Código del Trabajo / Fiscalización Dirección del Trabajo',
+    regla_supresion: 'Bloqueo de supresión mientras exista plazo de prescripción laboral vigente',
+  },
+  {
+    documento: 'Finiquito Ratificado y Declaración Registro Deudores Pensión (Ley 21.389)',
+    plazo_conservacion: '5 años mínimo (Respaldo de poder liberatorio)',
+    fundamento: 'Art. 177 Código del Trabajo y Ley N° 14.908 / N° 21.389',
+    regla_supresion: 'Conservación íntegra como prueba de pago de indemnización Ley 21.122',
+  },
+  {
+    documento: '5 Pilares de Defensa Judicial Art. 184 CT (ODI, RIOHS, PTS, EPP y Exámenes)',
+    plazo_conservacion: '5 años (Accidentes del Trabajo) / Hasta 15–30 años (Enf. Profesionales)',
+    fundamento: 'Art. 184 Código del Trabajo · Art. 79 Ley N° 16.744 · DS N° 44',
+    regla_supresion: 'Excepción legal de supresión: respaldo obligatorio de debida diligencia empresarial',
+  },
+  {
+    documento: 'Evaluaciones de Vigilancia Epidemiológica MINSAL (PLANESI, PREXOR, RUVS, TMERT)',
+    plazo_conservacion: '10 a 30 años según protocolo MINSAL / ACHS',
+    fundamento: 'DS N° 594 y Protocolos de Vigilancia Epidemiológica MINSAL / SEREMI',
+    regla_supresion: 'Conservación reservada con control de acceso estricto (Dato sensible de salud)',
+  },
+  {
+    documento: 'Certificados F30, F30-1 y Respaldos de Subcontratistas (EE.CC.)',
+    plazo_conservacion: '5 años desde cierre contractual de la Obra',
+    fundamento: 'Art. 183-A a 183-E Código del Trabajo (Responsabilidad Subsidiaria/Solidaria)',
+    regla_supresion: 'Respaldo obligatorio ante reclamaciones laborales de trabajadores de subcontratos',
+  },
+];
+
+function applyArcoPreset(tipoKey, texto) {
+  kind.value = tipoKey;
+  detail.value = texto;
+}
+
+function exportLegalRetentionMatrixCsv() {
+  const lines = ['Categoria_Documental;Plazo_Legal_Conservacion;Fundamento_Normativo;Criterio_Ante_Supresion_Ley_21719'];
+  for (const item of MATRIZ_CONSERVACION_LEGAL_TOCAL) {
+    lines.push([
+      String(item.documento || '').replace(/;/g, ','),
+      String(item.plazo_conservacion || '').replace(/;/g, ','),
+      String(item.fundamento || '').replace(/;/g, ','),
+      String(item.regla_supresion || '').replace(/;/g, ','),
+    ].join(';'));
+  }
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `matriz_conservacion_legal_y_privacidad_tocal_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function printLegalRetentionMatrixReport() {
+  const win = window.open('', '_blank', 'width=940,height=840');
+  if (!win) return;
+  const rowsHtml = MATRIZ_CONSERVACION_LEGAL_TOCAL.map(item => `<tr>
+    <td><strong>${item.documento}</strong></td>
+    <td><strong>${item.plazo_conservacion}</strong></td>
+    <td>${item.fundamento}</td>
+    <td>${item.regla_supresion}</td>
+  </tr>`).join('');
+  win.document.write(`<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Matriz de Conservación Legal Obligatoria y Derechos ARCO+ (Ley N° 21.719)</title>
+<style>
+  body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 11.5px; }
+  h1 { font-size: 15.5px; margin: 0 0 4px; text-transform: uppercase; }
+  .sub { color: #475569; font-size: 11px; margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+  th, td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; }
+  th { background: #f1f5f9; font-size: 10.5px; text-transform: uppercase; }
+  .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 38px; text-align: center; }
+  .sig div { border-top: 1px solid #0f172a; padding-top: 5px; font-size: 10.5px; }
+\x3c/style>\x3c/head><body>
+  <h1>CONSTRUCTORA TOCAL LTDA. · MATRIZ NORMATIVA DE CONSERVACIÓN DOCUMENTAL Y PRIVACIDAD (LEY N° 21.719 / ART. 184 CT)</h1>
+  <div class="sub">Compatibilización entre Derechos ARCO+ de Datos Personales y Plazos de Prescripción Laboral / Sanitaria · Fecha: ${new Date().toLocaleDateString('es-CL')}</div>
+  <table>
+    <thead><tr><th>Categoría Documental / Evidencia</th><th>Plazo Legal de Conservación</th><th>Fundamento Normativo</th><th>Criterio ante Solicitud de Supresión</th></tr></thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="sig">
+    <div><strong>Encargado de Protección de Datos</strong><br>Constructora Tocal Ltda.</div>
+    <div><strong>Jefe de Recursos Humanos y PDR</strong><br>Iván Gajardo / Alejandro Nilo</div>
+    <div><strong>Representante Legal Empleador</strong><br>Don Julio Robert Maturana</div>
+  </div>
+</body></html>`);
+  win.document.close();
+  win.focus();
+  win.print();
+}
+
 async function load() {
   try {
     const res = await api.get('/privacidad/solicitudes');
@@ -150,6 +245,18 @@ async function downloadPortability(format = 'json') {
 
     <details class="create-drawer">
       <summary class="create-drawer__trigger">Registrar nueva solicitud de derechos ARCO+</summary>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+        <small class="muted" style="width:100%">Plantillas rápidas de solicitud ARCO+ (1 clic):</small>
+        <button type="button" class="btn btn-ghost btn-sm" @click="applyArcoPreset('acceso', 'Solicito copia íntegra de mi carpeta laboral, contratos, anexos por hito, registros de inducción ODI/PTS y entregas de EPP.')">
+          📂 Acceso a Carpeta Laboral y Preventiva
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" @click="applyArcoPreset('rectificacion', 'Solicito rectificar mi domicilio particular, teléfono y correo electrónico de notificación DT (Ley N° 21.327) en mi Ficha Tocal.')">
+          ✏️ Rectificación de Domicilio / Correo DT
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" @click="applyArcoPreset('portabilidad', 'Solicito portabilidad electrónica de mis certificados de capacitación, charlas PTS y acreditaciones de obra.')">
+          📦 Portabilidad de Acreditaciones y Cursos
+        </button>
+      </div>
       <form @submit.prevent="submit" class="record-form">
         <div class="field">
           <label>Tipo de solicitud</label>
@@ -215,6 +322,41 @@ async function downloadPortability(format = 'json') {
               </td>
             </tr>
             <tr v-if="!adminRows.length"><td colspan="6">No existen solicitudes de titulares registradas en la plataforma.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </PageCard>
+    <PageCard
+      title="Matriz Normativa de Conservación Obligatoria y Prescripción Legal TOCAL (`Art. 184 CT` · `Ley 16.744` · `Ley 21.719`)"
+      description="Criterios legales levantados con Prevención de Riesgos y RR.HH.: plazos en que Constructora Tocal Limitada debe conservar la evidencia documental ante fiscalizaciones DT, SEREMI, ACHS o tribunales laborales"
+    >
+      <template #actions>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-ghost btn-sm" @click="printLegalRetentionMatrixReport">
+            🖨️ Imprimir Política de Conservación (PDF)
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" @click="exportLegalRetentionMatrixCsv">
+            📥 Exportar Matriz Legal (CSV)
+          </button>
+        </div>
+      </template>
+      <div class="tbl-wrap">
+        <table class="tbl" style="font-size:12.5px">
+          <thead>
+            <tr>
+              <th>Categoría Documental / Evidencia</th>
+              <th>Plazo Legal de Conservación</th>
+              <th>Fundamento Normativo</th>
+              <th>Criterio ante Solicitud de Supresión (Ley 21.719)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in MATRIZ_CONSERVACION_LEGAL_TOCAL" :key="item.documento">
+              <td><strong>{{ item.documento }}</strong></td>
+              <td><span class="badge">{{ item.plazo_conservacion }}</span></td>
+              <td>{{ item.fundamento }}</td>
+              <td class="muted">{{ item.regla_supresion }}</td>
+            </tr>
           </tbody>
         </table>
       </div>
