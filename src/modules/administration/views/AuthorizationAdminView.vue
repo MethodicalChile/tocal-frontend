@@ -6,7 +6,7 @@ import { formatRut, isValidRut } from '../../../lib/format';
 import { authorizationApi as auth } from '../services/authorizationApi';
 
 const companyId = computed(() => state.activeCompanyId);
-const tabs = [['company','Empresa'], ['roles','Roles y permisos'], ['members','Miembros'], ['assignments','Asignaciones'], ['audit','Auditoría']];
+const tabs = [['company','Empresa'], ['roles','Roles y permisos'], ['members','Usuarios y miembros'], ['assignments','Asignaciones'], ['audit','Auditoría']];
 const activeTab = ref('roles');
 const loading = ref(false), working = ref(false), error = ref(''), message = ref('');
 const allowed = ref(false), canManage = ref(false), canViewAudit = ref(false), canEditCompany = ref(false);
@@ -490,8 +490,8 @@ watch(companyId, () => { roles.value=[]; permissions.value=[]; members.value=[];
     <header class="authorization-admin__header">
       <div><h1>Empresa, usuarios, roles y permisos</h1><p>Administración general de la empresa, membresías, control de acceso RBAC y auditoría.</p></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-ghost" type="button" @click="printRbacMatrixReport">🖨️ Imprimir Matriz RBAC (PDF)</button>
-        <button class="btn btn-ghost" type="button" @click="exportRbacMatrixCsv">📥 Exportar Roles y Accesos (CSV)</button>
+        <button class="btn btn-ghost" type="button" @click="printRbacMatrixReport">Imprimir Matriz RBAC (PDF)</button>
+        <button class="btn btn-ghost" type="button" @click="exportRbacMatrixCsv">Exportar Roles y Accesos (CSV)</button>
         <button class="btn btn-ghost" type="button" :disabled="loading || working" @click="load">Actualizar</button>
       </div>
     </header>
@@ -531,7 +531,7 @@ watch(companyId, () => { roles.value=[]; permissions.value=[]; members.value=[];
 
             <div style="margin-top:16px;padding:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:12.5px">
               <strong style="display:block;color:#0f172a;margin-bottom:6px">
-                🏛️ Ficha Legal y Centros de Trabajo Oficiales (`CONTRATO DE TRABAJO.doc` + `Levantamiento ACHS`)
+                Ficha Legal y Centros de Trabajo Oficiales (`CONTRATO DE TRABAJO.doc` + `Levantamiento ACHS`)
               </strong>
               <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;color:#334155">
                 <div><small class="muted">Razón Social:</small><br /><strong>CONSTRUCTORA TOCAL LTDA.</strong></div>

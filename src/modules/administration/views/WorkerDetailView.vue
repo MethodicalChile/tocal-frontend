@@ -5,6 +5,7 @@ import { ArrowLeft, UserRound, Building2, BriefcaseBusiness, ShieldCheck } from 
 import { state } from '../../../lib/state';
 import { authorizationApi } from '../services/authorizationApi';
 import { workforceApi } from '../services/workforceApi';
+import { worksApi } from '../services/worksApi';
 import { documentsApi } from '../services/documentsApi';
 import WorkerDocumentsPanel from './WorkerDocumentsPanel.vue';
 
@@ -99,8 +100,38 @@ const workerSignatureDataUrl = ref('');
 const signatureTimestamp = ref('');
 let isDrawingSignature = false;
 
-// Bloque 1: Ciclo Laboral, Contrato de Trabajo, Descriptor de Cargo (2.2) y Finiquito Legal
+// Bloque 1: Ciclo Laboral, Contratos de Trabajo por Cargo, Descriptor de Cargo (2.2) y Finiquito Legal
 const laborCycle = ref(null);
+const companyCargos = ref([]);
+const companyObras = ref([]);
+const showCreateContractModal = ref(false);
+const newContractForm = ref({
+  cargo_id: '',
+  cargo_nombre: '',
+  obra_id: '',
+  obra_nombre: '',
+  tipo_contrato: 'por_obra',
+  codigo_hito_obra: 'T.OBRA (Término de Obra)',
+  fecha_ingreso: '',
+  fecha_vencimiento_contrato: '',
+  sueldo_base_clp: 780000,
+  gratificacion_mensual_clp: 195000,
+  colacion_clp: 65000,
+  movilizacion_clp: 65000,
+  afp: 'AFP Modelo',
+  salud: 'FONASA',
+  jornada: '44 horas semanales (Lunes a Viernes, Art. 22 Código del Trabajo / Ley 21.561)',
+  banco: 'BancoEstado',
+  tipo_cuenta: 'CuentaRUT / Vista',
+  numero_cuenta: '',
+  talla_calzado: '42',
+  talla_camisa_geologo: 'L',
+  talla_pantalon: '46',
+  talla_guantes: 'L (9)',
+  emergencia_nombre: '',
+  emergencia_parentesco: '',
+  emergencia_telefono: '',
+});
 const contractForm = ref({
   tipo_contrato: 'por_obra',
   cargo_nombre: '',
@@ -772,7 +803,7 @@ function fecha(value) {
   return parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : String(value);
 }
 
-async function loadPrevention(company, worker) {
+async function loadPrevention(company, worker, contratoId = null) {
   try {
     const [hab, trs, tTypes, epps, eCats, cycle] = await Promise.all([
       documentsApi.preventiveQualification(company, worker).catch(() => null),
@@ -780,7 +811,7 @@ async function loadPrevention(company, worker) {
       documentsApi.trainingTypes(company).catch(() => []),
       documentsApi.workerEpp(company, worker).catch(() => []),
       documentsApi.eppCategories(company).catch(() => []),
-      documentsApi.workerLaborCycle(company, worker).catch(() => null),
+      documentsApi.workerLaborCycle(company, worker, contratoId ? { contrato_id: contratoId } : {}).catch(() => null),
     ]);
     habPreventiva.value = hab;
     trainings.value = trs;
@@ -832,15 +863,98 @@ async function loadPrevention(company, worker) {
   }
 }
 
+async function loadCatalogsForContract() {
+  if (!empresaId.value) return;
+  try {
+    const [cargosData, obrasData] = await Promise.all([
+      workforceApi.cargos(empresaId.value).catch(() => []),
+      worksApi.list().catch(() => ({ results: [] })),
+    ]);
+    companyCargos.value = Array.isArray(cargosData) ? cargosData : [];
+    companyObras.value = Array.isArray(obrasData?.results) ? obrasData.results : (Array.isArray(obrasData) ? obrasData : []);
+  } catch {
+    // Non-fatal
+  }
+}
+
+function openCreateContractModal() {
+  const currentContract = laborCycle.value?.contrato || {};
+  newContractForm.value = {
+    cargo_id: '',
+    cargo_nombre: '',
+    obra_id: '',
+    obra_nombre: '',
+    tipo_contrato: 'por_obra',
+    codigo_hito_obra: 'T.OBRA (Término de Obra)',
+    fecha_ingreso: today(),
+    fecha_vencimiento_contrato: '',
+    sueldo_base_clp: currentContract.sueldo_base_clp || 780000,
+    gratificacion_mensual_clp: currentContract.gratificacion_mensual_clp || 195000,
+    colacion_clp: currentContract.colacion_clp || 65000,
+    movilizacion_clp: currentContract.movilizacion_clp || 65000,
+    afp: currentContract.afp || 'AFP Modelo',
+    salud: currentContract.salud || 'FONASA',
+    jornada: currentContract.jornada || '44 horas semanales (Lunes a Viernes, Art. 22 Código del Trabajo / Ley 21.561)',
+    banco: currentContract.banco || 'BancoEstado',
+    tipo_cuenta: currentContract.tipo_cuenta || 'CuentaRUT / Vista',
+    numero_cuenta: currentContract.numero_cuenta || '',
+    talla_calzado: currentContract.talla_calzado || '42',
+    talla_camisa_geologo: currentContract.talla_camisa_geologo || 'L',
+    talla_pantalon: currentContract.talla_pantalon || '46',
+    talla_guantes: currentContract.talla_guantes || 'L (9)',
+    emergencia_nombre: currentContract.emergencia_nombre || '',
+    emergencia_parentesco: currentContract.emergencia_parentesco || '',
+    emergencia_telefono: currentContract.emergencia_telefono || '',
+  };
+  showCreateContractModal.value = true;
+}
+
+async function selectContract(contratoId) {
+  if (!empresaId.value || !trabajadorId.value || prevSaving.value) return;
+  prevSaving.value = true;
+  try {
+    await loadPrevention(empresaId.value, trabajadorId.value, contratoId);
+    prevFeedback.value = 'Contrato seleccionado cargado exitosamente.';
+  } catch (e) {
+    prevError.value = e.message || 'No fue posible cambiar de contrato.';
+  } finally {
+    prevSaving.value = false;
+  }
+}
+
+async function submitCreateContract() {
+  if (!empresaId.value || !trabajadorId.value || prevSaving.value) return;
+  prevSaving.value = true; prevError.value = ''; prevFeedback.value = '';
+  try {
+    const selectedCargo = companyCargos.value.find(c => String(c.id) === String(newContractForm.value.cargo_id));
+    const selectedObra = companyObras.value.find(o => String(o.id) === String(newContractForm.value.obra_id));
+    const payload = {
+      operacion: 'crear_contrato',
+      ...newContractForm.value,
+      cargo_nombre: selectedCargo?.nombre || newContractForm.value.cargo_nombre || 'Cargo Operativo',
+      obra_nombre: selectedObra?.nombre || newContractForm.value.obra_nombre || 'Obra en Ejecución',
+    };
+    await documentsApi.saveWorkerLaborCycle(empresaId.value, trabajadorId.value, payload);
+    showCreateContractModal.value = false;
+    await loadPrevention(empresaId.value, trabajadorId.value);
+    prevFeedback.value = `Nuevo contrato de trabajo para el cargo «${payload.cargo_nombre}» creado con éxito.`;
+  } catch (e) {
+    prevError.value = e.message || 'No fue posible crear el contrato.';
+  } finally {
+    prevSaving.value = false;
+  }
+}
+
 async function submitUpdateContract() {
   if (!empresaId.value || !trabajadorId.value || prevSaving.value) return;
   prevSaving.value = true; prevError.value = ''; prevFeedback.value = '';
   try {
     await documentsApi.saveWorkerLaborCycle(empresaId.value, trabajadorId.value, {
       operacion: 'actualizar_contrato',
+      contrato_id: laborCycle.value?.contrato?.id,
       ...contractForm.value,
     });
-    await loadPrevention(empresaId.value, trabajadorId.value);
+    await loadPrevention(empresaId.value, trabajadorId.value, laborCycle.value?.contrato?.id);
     prevFeedback.value = 'Condiciones contractuales y Descriptor de Cargo (Ítem 2.2) actualizados.';
   } catch (e) {
     prevError.value = e.message || 'No fue posible actualizar el contrato.';
@@ -855,9 +969,10 @@ async function submitAddAnnex() {
   try {
     await documentsApi.saveWorkerLaborCycle(empresaId.value, trabajadorId.value, {
       operacion: 'agregar_anexo',
+      contrato_id: laborCycle.value?.contrato?.id,
       ...annexForm.value,
     });
-    await loadPrevention(empresaId.value, trabajadorId.value);
+    await loadPrevention(empresaId.value, trabajadorId.value, laborCycle.value?.contrato?.id);
     prevFeedback.value = 'Anexo de contrato registrado con control legal de prórrogas (Art. 159 N° 4).';
   } catch (e) {
     prevError.value = e.message || 'No fue posible registrar el anexo.';
@@ -870,6 +985,7 @@ async function recalculateFiniquito() {
   if (!empresaId.value || !trabajadorId.value) return;
   try {
     const cycle = await documentsApi.workerLaborCycle(empresaId.value, trabajadorId.value, {
+      contrato_id: laborCycle.value?.contrato?.id,
       causal: finiquitoForm.value.causal,
       fecha_termino: finiquitoForm.value.fecha_termino,
       dias_vacaciones_tomados: finiquitoForm.value.dias_vacaciones_tomados,
@@ -886,9 +1002,10 @@ async function submitEmitFiniquito() {
   try {
     await documentsApi.saveWorkerLaborCycle(empresaId.value, trabajadorId.value, {
       operacion: 'emitir_finiquito',
+      contrato_id: laborCycle.value?.contrato?.id,
       ...finiquitoForm.value,
     });
-    await loadPrevention(empresaId.value, trabajadorId.value);
+    await loadPrevention(empresaId.value, trabajadorId.value, laborCycle.value?.contrato?.id);
     showPrintableFiniquito.value = true;
     prevFeedback.value = 'Liquidación de Finiquito Laboral emitida y lista para impresión / firma ante Ministro de Fe.';
   } catch (e) {
@@ -986,7 +1103,10 @@ async function load() {
     if (!record.value) error.value = 'No se encontró la ficha solicitada.';
     else {
       loadStoredSignature();
-      await loadPrevention(company, worker);
+      await Promise.all([
+        loadPrevention(company, worker),
+        loadCatalogsForContract(),
+      ]);
     }
   } catch (e) {
     if (current !== sequence) return;
@@ -1064,7 +1184,7 @@ onBeforeUnmount(() => { sequence++; });
                 </span>
               </div>
               <div style="margin-top:12px;display:flex;gap:8px">
-                <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedQrCredentialPass">🖨️ Imprimir Credencial QR</button>
+                <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedQrCredentialPass">Imprimir Credencial QR</button>
                 <button type="button" class="btn btn-ghost btn-sm" @click="showQrCredential = false">Cerrar</button>
               </div>
             </div>
@@ -1088,9 +1208,9 @@ onBeforeUnmount(() => { sequence++; });
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="showSignaturePad = !showSignaturePad">
-                {{ showSignaturePad ? 'Ocultar Pizarra de Firma' : (workerSignatureDataUrl ? 'Actualizar Firma en Pantalla ✍️' : 'Firmar en Pantalla (Táctil / Mouse) ✍️') }}
+                {{ showSignaturePad ? 'Ocultar Pizarra de Firma' : (workerSignatureDataUrl ? 'Actualizar Firma en Pantalla' : 'Firmar en Pantalla (Táctil / Mouse)') }}
               </button>
-              <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedHombreNuevoActa">🖨️ Imprimir Acta A4 Dedicada (PDF)</button>
+              <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedHombreNuevoActa">Imprimir Acta A4 Dedicada (PDF)</button>
               <button type="button" class="btn btn-ghost btn-sm" @click="showPrintableActa = false">Cerrar</button>
             </div>
           </div>
@@ -1212,11 +1332,19 @@ onBeforeUnmount(() => { sequence++; });
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button
+              v-if="canManagePrev"
+              type="button"
+              class="btn btn-primary btn-sm"
+              @click="openCreateContractModal"
+            >
+              + Nuevo Contrato por Cargo
+            </button>
+            <button
               type="button"
               class="btn btn-ghost btn-sm"
               @click="showPrintableContract = !showPrintableContract; showPrintableFiniquito = false; showPrintableLegalDefense = false"
             >
-              {{ showPrintableContract ? 'Ocultar Contrato / Descriptor' : '📄 Contrato + Descriptor Cargo 2.2 (PDF)' }}
+              {{ showPrintableContract ? 'Ocultar Contrato / Descriptor' : 'Contrato + Descriptor Cargo 2.2 (PDF)' }}
             </button>
             <button
               type="button"
@@ -1224,14 +1352,14 @@ onBeforeUnmount(() => { sequence++; });
               style="border-color:#bbf7d0;background:#f0fdf4;color:#166534;font-weight:700"
               @click="showPrintableLegalDefense = !showPrintableLegalDefense; showPrintableContract = false; showPrintableFiniquito = false"
             >
-              {{ showPrintableLegalDefense ? 'Ocultar Expediente Defensa' : '⚖️ Expediente Defensa Judicial Art. 184 (PDF)' }}
+              {{ showPrintableLegalDefense ? 'Ocultar Expediente Defensa' : 'Expediente Defensa Judicial Art. 184 (PDF)' }}
             </button>
               <button
                 type="button"
                 class="btn btn-ghost btn-sm"
                 @click="printAnexoCambioHito"
               >
-                📑 Imprimir Anexo Hito (`T.OBRA / TICM`)
+                Imprimir Anexo Hito (`T.OBRA / TICM`)
               </button>
               <button
                 type="button"
@@ -1239,22 +1367,65 @@ onBeforeUnmount(() => { sequence++; });
                 style="border-color:#bae6fd;background:#f0f9ff;color:#0369a1;font-weight:700"
                 @click="printMonthlyPayslipDay25"
               >
-                💵 Liquidación Sueldo Día 25 (`Ítem 2.4 S11`)
+                Liquidación Sueldo Día 25 (`Ítem 2.4 S11`)
               </button>
               <button
               type="button"
               class="btn btn-ghost btn-sm"
               @click="printPazYSalvoBodega"
             >
-              🧰 Paz y Salvo Bodega (Herramientas)
+              Paz y Salvo Bodega (Herramientas)
             </button>
             <button
               type="button"
               class="btn btn-primary btn-sm"
               @click="showPrintableFiniquito = !showPrintableFiniquito; showPrintableContract = false; showPrintableLegalDefense = false"
             >
-              {{ showPrintableFiniquito ? 'Ocultar Finiquito Oficial' : '🧮 Simulador y Finiquito Oficial (PDF)' }}
+              {{ showPrintableFiniquito ? 'Ocultar Finiquito Oficial' : 'Simulador y Finiquito Oficial (PDF)' }}
             </button>
+          </div>
+        </div>
+
+        <!-- LISTADO Y SELECTOR DE CONTRATOS POR CARGO -->
+        <div v-if="laborCycle.contratos && laborCycle.contratos.length" class="stack-sm" style="margin-top:14px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <div>
+              <strong style="font-size:13px;text-transform:uppercase;letter-spacing:0.04em">Contratos registrados por cargo ({{ laborCycle.contratos.length }})</strong>
+              <div class="muted" style="font-size:11.5px">Cada cargo desempeñado por el trabajador cuenta con su contrato individual, descriptor 2.2 y anexos independientes.</div>
+            </div>
+            <button v-if="canManagePrev" type="button" class="btn btn-ghost btn-sm" style="font-size:11.5px" @click="openCreateContractModal">
+              + Agregar otro contrato / cargo
+            </button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:4px">
+            <div
+              v-for="c in laborCycle.contratos"
+              :key="c.id"
+              class="card"
+              :style="c.es_activo
+                ? 'padding:10px 12px;border:2px solid #0284c7;background:#f0f9ff;cursor:default'
+                : 'padding:10px 12px;border:1px solid #cbd5e1;background:#fff;cursor:pointer'"
+              @click="!c.es_activo && selectContract(c.id)"
+            >
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">
+                <strong style="font-size:13px;color:#0f172a">{{ c.cargo_nombre }}</strong>
+                <span
+                  class="badge"
+                  :style="c.es_activo
+                    ? 'background:#0284c7;color:#fff;font-size:10px;font-weight:700'
+                    : 'background:#f1f5f9;color:#475569;font-size:10px'"
+                >
+                  {{ c.es_activo ? 'Activo en vista' : 'Seleccionar' }}
+                </span>
+              </div>
+              <div class="muted" style="font-size:11.5px;margin-top:2px">
+                Obra: <strong>{{ c.obra_nombre || 'Casa Matriz' }}</strong>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-top:6px;border-top:1px dashed #cbd5e1;padding-top:4px">
+                <span>{{ c.tipo_contrato === 'indefinido' ? 'Indefinido' : c.tipo_contrato === 'plazo_fijo' ? 'Plazo Fijo' : 'Por Obra' }} · {{ formatClp(c.sueldo_base_clp) }}</span>
+                <span>{{ c.anexos_count }} anexo(s)</span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1270,7 +1441,7 @@ onBeforeUnmount(() => { sequence++; });
               <span class="badge" style="background:#dcfce7;color:#166534;font-weight:800;padding:6px 10px">
                 {{ laborCycle.dossier_defensa_judicial_art184.estado_blindaje }}
               </span>
-              <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedArt184DefenseDossier">🖨️ Imprimir Dossier Dedicado A4 (PDF)</button>
+              <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedArt184DefenseDossier">Imprimir Dossier Dedicado A4 (PDF)</button>
               <button type="button" class="btn btn-ghost btn-sm" @click="showPrintableLegalDefense = false">Cerrar</button>
             </div>
           </div>
@@ -1378,12 +1549,12 @@ onBeforeUnmount(() => { sequence++; });
             </div>
           </div>
           <div class="muted" style="font-size:11.5px;border-top:1px dashed #cbd5e1;padding-top:6px">
-            📌 <strong>Normativa General Ficha Tocal (`Ficha Tocal.xls`):</strong> {{ laborCycle.contrato?.regla_cierre_dia_25 }}
+            <strong>Normativa General Ficha Tocal (`Ficha Tocal.xls`):</strong> {{ laborCycle.contrato?.regla_cierre_dia_25 }}
           </div>
           <!-- FASE 30 BLOQUE 3: LIBRO DE ASISTENCIA (ÍTEM 2.3 S11) Y CALCULADORA DE HORAS EXTRA AL 50% AL CORTE DÍA 25 -->
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-top:1px solid #e2e8f0;padding-top:10px;margin-top:4px;font-size:12px">
             <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-              <strong>⏱️ Libro Asistencia (Ítem 2.3 S11) y Horas Extra 50% (Corte Día 25):</strong>
+              <strong>Libro Asistencia (Ítem 2.3 S11) y Horas Extra 50% (Corte Día 25):</strong>
               <label style="display:inline-flex;align-items:center;gap:4px">
                 Días mes:
                 <input v-model.number="daysWorkedMonth25" type="number" min="1" max="30" style="width:58px;padding:4px 6px" />
@@ -1395,7 +1566,7 @@ onBeforeUnmount(() => { sequence++; });
               <span>Valor Hr 50%: <strong>{{ formatClp(attendance23AndOvertime.valorHoraExtra50Clp) }}</strong> · Total Sobretiempo: <strong style="color:#15803d">{{ formatClp(attendance23AndOvertime.totalHorasExtraClp) }}</strong></span>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" @click="printAttendance23AndOvertimeSheet">
-              🖨️ Hoja Asistencia 2.3 + Hrs Extra (PDF)
+              Hoja Asistencia 2.3 + Hrs Extra (PDF)
             </button>
           </div>
         </div>
@@ -1505,7 +1676,7 @@ onBeforeUnmount(() => { sequence++; });
               <small class="muted">Código del Trabajo Arts. 10 y 159 · Ley N° 21.327 Modernización DT · Estándar COPEC / Aramco</small>
             </div>
             <div style="display:flex;gap:8px">
-              <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedContractAndDescriptor">🖨️ Imprimir Contrato + Descriptor A4 (PDF)</button>
+              <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedContractAndDescriptor">Imprimir Contrato + Descriptor A4 (PDF)</button>
               <button type="button" class="btn btn-ghost btn-sm" @click="showPrintableContract = false">Cerrar</button>
             </div>
           </div>
@@ -1578,7 +1749,7 @@ onBeforeUnmount(() => { sequence++; });
               <button v-if="canManagePrev" type="button" class="btn btn-sm" :disabled="prevSaving" @click="submitEmitFiniquito">
                 Guardar / Emitir Finiquito en Historial
               </button>
-              <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedOfficialFiniquito">🖨️ Imprimir Finiquito Oficial A4 (PDF)</button>
+              <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedOfficialFiniquito">Imprimir Finiquito Oficial A4 (PDF)</button>
               <button type="button" class="btn btn-ghost btn-sm" @click="showPrintableFiniquito = false">Cerrar</button>
             </div>
           </div>
@@ -1699,10 +1870,10 @@ onBeforeUnmount(() => { sequence++; });
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printExclusiveEppForm28">
-              🖨️ Ficha Exclusiva EPP (Ítem 2.8 S11)
+              Ficha Exclusiva EPP (Ítem 2.8 S11)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportWorkerPreventionCsv">
-              📥 Exportar Cursos y EPP (CSV)
+              Exportar Cursos y EPP (CSV)
             </button>
             <button
               v-if="canManagePrev"
@@ -1764,7 +1935,7 @@ onBeforeUnmount(() => { sequence++; });
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
                   <button type="button" class="btn btn-ghost btn-sm" @click="showQuizModal = !showQuizModal">
-                    {{ showQuizModal ? 'Ocultar prueba de 3 preguntas' : '📝 Aplicar Prueba de 3 Preguntas en Terreno (DS 44)' }}
+                    {{ showQuizModal ? 'Ocultar prueba de 3 preguntas' : 'Aplicar Prueba de 3 Preguntas en Terreno (DS 44)' }}
                   </button>
                   <small class="muted" style="font-size:11px">Verifica comprensión real del trabajador (exigencia DS 44)</small>
                 </div>
@@ -1839,5 +2010,139 @@ onBeforeUnmount(() => { sequence++; });
         </div>
       </div>
     </template>
+
+    <!-- MODAL CREACION NUEVO CONTRATO POR CARGO -->
+    <div
+      v-if="showCreateContractModal"
+      class="modal-backdrop"
+      style="position:fixed;inset:0;background:rgba(15,23,42,0.6);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px"
+      @click.self="showCreateContractModal = false"
+    >
+      <div class="card stack-sm" style="background:#fff;max-width:760px;width:100%;max-height:90vh;overflow-y:auto;padding:24px;border-radius:12px;box-shadow:0 20px 25px -5px rgba(0,0,0,0.2)">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #e2e8f0;padding-bottom:12px">
+          <div>
+            <div class="eyebrow">RECURSOS HUMANOS · NUEVO VINCULO CONTRACTUAL</div>
+            <h2 style="margin:2px 0 0;font-size:1.25rem">Crear Contrato de Trabajo por Cargo</h2>
+            <p class="muted" style="margin:2px 0 0;font-size:12px">Genera un nuevo contrato laboral vinculado a un cargo especifico y faena para {{ nombre }}.</p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" @click="showCreateContractModal = false">Cerrar</button>
+        </div>
+
+        <form class="stack-sm" style="margin-top:12px" @submit.prevent="submitCreateContract">
+          <div class="form-row-grid">
+            <label style="font-size:12px">Cargo a Desempenar
+              <select v-model="newContractForm.cargo_id" required style="padding:8px;width:100%">
+                <option value="">Selecciona un cargo...</option>
+                <option v-for="cg in companyCargos" :key="cg.id" :value="cg.id">{{ cg.nombre }}</option>
+              </select>
+            </label>
+            <label style="font-size:12px">O nombre de cargo personalizado
+              <input v-model="newContractForm.cargo_nombre" placeholder="Ej: Maestro Primera Obras Civiles" style="padding:8px;width:100%" />
+            </label>
+          </div>
+
+          <div class="form-row-grid">
+            <label style="font-size:12px">Obra o Faena de Asignacion
+              <select v-model="newContractForm.obra_id" required style="padding:8px;width:100%">
+                <option value="">Selecciona una obra...</option>
+                <option v-for="ob in companyObras" :key="ob.id" :value="ob.id">{{ ob.nombre }}</option>
+              </select>
+            </label>
+            <label style="font-size:12px">Tipo de Contrato
+              <select v-model="newContractForm.tipo_contrato" required style="padding:8px;width:100%">
+                <option value="por_obra">Por Obra o Faena Determinada</option>
+                <option value="plazo_fijo">Plazo Fijo</option>
+                <option value="indefinido">Indefinido</option>
+              </select>
+            </label>
+            <label style="font-size:12px">Codigo Hito Obra
+              <select v-model="newContractForm.codigo_hito_obra" style="padding:8px;width:100%">
+                <option value="T.OBRA (Termino de Obra)">T.OBRA - Termino de Obra</option>
+                <option value="TICM (Instalacion Canopy / Metalica)">TICM - Termino Inst. Canopy / Metalica</option>
+                <option value="TIEMM (Instalacion Estanques / Mecanica)">TIEMM - Termino Inst. Estanques / Mecanica</option>
+                <option value="IPTAS (Instalacion Piping y Tanques)">IPTAS - Instalacion Piping y Tanques</option>
+                <option value="TCE (Termino Construccion Edificio)">TCE - Termino Construccion Edificio</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="form-row-grid">
+            <label style="font-size:12px">Fecha Ingreso / Inicio
+              <input v-model="newContractForm.fecha_ingreso" type="date" required style="padding:8px;width:100%" />
+            </label>
+            <label style="font-size:12px">Fecha Vencimiento (si aplica)
+              <input v-model="newContractForm.fecha_vencimiento_contrato" type="date" style="padding:8px;width:100%" />
+            </label>
+            <label style="font-size:12px">Jornada Laboral
+              <input v-model="newContractForm.jornada" style="padding:8px;width:100%" />
+            </label>
+          </div>
+
+          <div class="form-row-grid">
+            <label style="font-size:12px">Sueldo Base ($ CLP)
+              <input v-model.number="newContractForm.sueldo_base_clp" type="number" min="400000" step="10000" required style="padding:8px;width:100%" />
+            </label>
+            <label style="font-size:12px">Gratificacion Mensual ($ CLP)
+              <input v-model.number="newContractForm.gratificacion_mensual_clp" type="number" min="0" step="5000" style="padding:8px;width:100%" />
+            </label>
+            <label style="font-size:12px">Colacion ($ CLP)
+              <input v-model.number="newContractForm.colacion_clp" type="number" min="0" step="5000" style="padding:8px;width:100%" />
+            </label>
+            <label style="font-size:12px">Movilizacion ($ CLP)
+              <input v-model.number="newContractForm.movilizacion_clp" type="number" min="0" step="5000" style="padding:8px;width:100%" />
+            </label>
+          </div>
+
+          <div class="form-row-grid">
+            <label style="font-size:12px">Prevision AFP
+              <input v-model="newContractForm.afp" placeholder="AFP Modelo" style="padding:8px;width:100%" />
+            </label>
+            <label style="font-size:12px">Salud
+              <input v-model="newContractForm.salud" placeholder="FONASA / Isapre" style="padding:8px;width:100%" />
+            </label>
+            <label style="font-size:12px">Banco
+              <input v-model="newContractForm.banco" placeholder="BancoEstado" style="padding:8px;width:100%" />
+            </label>
+            <label style="font-size:12px">N Cta
+              <input v-model="newContractForm.numero_cuenta" placeholder="CuentaRUT" style="padding:8px;width:100%" />
+            </label>
+          </div>
+
+          <div class="form-row-grid">
+            <label style="font-size:12px">Talla Calzado
+              <input v-model="newContractForm.talla_calzado" placeholder="42" style="padding:8px;width:100%" />
+            </label>
+            <label style="font-size:12px">Talla Camisa / Geologo
+              <input v-model="newContractForm.talla_camisa_geologo" placeholder="L" style="padding:8px;width:100%" />
+            </label>
+            <label style="font-size:12px">Talla Pantalon
+              <input v-model="newContractForm.talla_pantalon" placeholder="46" style="padding:8px;width:100%" />
+            </label>
+            <label style="font-size:12px">Talla Guantes
+              <input v-model="newContractForm.talla_guantes" placeholder="L (9)" style="padding:8px;width:100%" />
+            </label>
+          </div>
+
+          <div class="form-row-grid">
+            <label style="font-size:12px">Contacto Emergencia
+              <input v-model="newContractForm.emergencia_nombre" placeholder="Nombre completo" style="padding:8px;width:100%" />
+            </label>
+            <label style="font-size:12px">Parentesco
+              <input v-model="newContractForm.emergencia_parentesco" placeholder="Conyuge / Padre / Hijo" style="padding:8px;width:100%" />
+            </label>
+            <label style="font-size:12px">Telefono Emergencia
+              <input v-model="newContractForm.emergencia_telefono" placeholder="+56 9 XXXX XXXX" style="padding:8px;width:100%" />
+            </label>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;border-top:1px solid #e2e8f0;padding-top:12px">
+            <button type="button" class="btn btn-ghost" @click="showCreateContractModal = false">Cancelar</button>
+            <button type="submit" class="btn btn-primary" :disabled="prevSaving">
+              {{ prevSaving ? 'Creando contrato...' : 'Crear Contrato de Trabajo' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </section>
 </template>

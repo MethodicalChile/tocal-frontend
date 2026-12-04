@@ -2,6 +2,19 @@
 const BASE = import.meta.env?.VITE_API_BASE || '/api';
 
 let csrf = null;
+const requestCache = new Map();
+
+export function clearApiCache(pattern = null) {
+  if (!pattern) {
+    requestCache.clear();
+    return;
+  }
+  for (const key of requestCache.keys()) {
+    if (key.includes(pattern)) {
+      requestCache.delete(key);
+    }
+  }
+}
 
 export async function token() {
   const res = await fetch(BASE + '/csrf', {
@@ -23,10 +36,23 @@ export async function token() {
   return csrf;
 }
 
-export async function request(path, { method = 'GET', data, ...extra } = {}) {
+export async function request(path, { method = 'GET', data, ttl = 0, force = false, ...extra } = {}) {
   method = method.toUpperCase();
 
   const unsafe = !['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(method);
+
+  // Invalidar cache en operaciones de escritura
+  if (unsafe) {
+    requestCache.clear();
+  }
+
+  // Verificar cache en solicitudes GET con ttl
+  if (method === 'GET' && ttl > 0 && !force) {
+    const cached = requestCache.get(path);
+    if (cached && (Date.now() - cached.time) < cached.ttl) {
+      return cached.data;
+    }
+  }
 
   // Refrescar el token antes de cada operación de escritura.
   // Esto evita usar uno anterior al inicio de sesión.
@@ -90,11 +116,23 @@ export async function request(path, { method = 'GET', data, ...extra } = {}) {
     throw err;
   }
 
+  if (method === 'GET' && ttl > 0 && res.ok && result) {
+    requestCache.set(path, {
+      data: result,
+      time: Date.now(),
+      ttl,
+    });
+  }
+
   return result;
 }
 
 export const api = {
-  get: (p) => request(p),
+  get: (p, options = {}) => request(p, { method: 'GET', ...options }),
+
+  getCached: (p, ttlMs = 30000, options = {}) => request(p, { method: 'GET', ttl: ttlMs, ...options }),
+
+  clearCache: clearApiCache,
 
   post: (p, data) => request(p, {
     method: 'POST',

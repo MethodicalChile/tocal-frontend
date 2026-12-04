@@ -361,9 +361,9 @@ function printBoardExecutiveSummary() {
 }
 
 const SUBCONTRATOS_RADAR_EJECUTIVO = [
-  { razon_social: 'Ingeniería y Montajes Eléctricos Sur SpA', rut: '76.418.920-3', especialidad: 'Instalaciones Eléctricas SEC TE1 y Tableros', obra: 'EDS Aramco Angol', dotacion: 6, f30_1_folio: 'F30-1-DT-2026-88412', monto_edp_uf: 480, dictamen_tesoreria: 'Liberado Pago EDP (F30-1 al día ✓)' },
-  { razon_social: 'Estructuras Metálicas y Revestimientos Maule Ltda.', rut: '76.902.114-K', especialidad: 'Montaje Marquesina Canopy y Fascia ACM', obra: 'Pronto Copec Linares Ruta 5', dotacion: 8, f30_1_folio: 'F30-1-DT-2026-88490', monto_edp_uf: 620, dictamen_tesoreria: 'Liberado Pago EDP (F30-1 al día ✓)' },
-  { razon_social: 'Especialidades Piping y Combustibles Chile SpA', rut: '77.105.330-1', especialidad: 'Tendido Piping Doble Pared y Pruebas TC4', obra: 'EDS Aramco Angol', dotacion: 5, f30_1_folio: 'F30-1-DT-2026-88519', monto_edp_uf: 510, dictamen_tesoreria: 'Liberado Pago EDP (F30-1 al día ✓)' },
+  { razon_social: 'Ingeniería y Montajes Eléctricos Sur SpA', rut: '76.418.920-3', especialidad: 'Instalaciones Eléctricas SEC TE1 y Tableros', obra: 'EDS Aramco Angol', dotacion: 6, f30_1_folio: 'F30-1-DT-2026-88412', monto_edp_uf: 480, dictamen_tesoreria: 'Liberado Pago EDP (F30-1 al día [OK])' },
+  { razon_social: 'Estructuras Metálicas y Revestimientos Maule Ltda.', rut: '76.902.114-K', especialidad: 'Montaje Marquesina Canopy y Fascia ACM', obra: 'Pronto Copec Linares Ruta 5', dotacion: 8, f30_1_folio: 'F30-1-DT-2026-88490', monto_edp_uf: 620, dictamen_tesoreria: 'Liberado Pago EDP (F30-1 al día [OK])' },
+  { razon_social: 'Especialidades Piping y Combustibles Chile SpA', rut: '77.105.330-1', especialidad: 'Tendido Piping Doble Pared y Pruebas TC4', obra: 'EDS Aramco Angol', dotacion: 5, f30_1_folio: 'F30-1-DT-2026-88519', monto_edp_uf: 510, dictamen_tesoreria: 'Liberado Pago EDP (F30-1 al día [OK])' },
 ];
 
 function exportSubcontratosRadarCsv() {
@@ -431,11 +431,11 @@ function printSubcontratosRadarReport() {
 }
 
 const CALENDARIO_GESTION_MENSUAL_TOCAL = [
-  { hito_dia: 'Todos los Lunes (08:30 hrs)', proceso: 'Reunión de Operaciones de Lunes + Alerta Fotográfica y Revisión Sábana A3', area_responsable: 'Gerencia de Proyectos (Gonzalo Castillo) + Adm. Obra', respaldo_documento: 'Sábana A3 («Una pura papeleta») + Acta Lunes', estado: 'Ciclo Semanal Activo ✓' },
-  { hito_dia: 'Todos los Viernes (17:00 hrs)', proceso: 'Corte de Avance Físico Curva S, Anexo 1 / Anexo 2 S11 y Visación Methodical 3/3', area_responsable: 'Oficina Técnica + Prevención APR', respaldo_documento: 'Informe Semanal PDF + Libro S11 MPS', estado: 'Ciclo Semanal Activo ✓' },
-  { hito_dia: 'Día 20 de cada Mes', proceso: 'Recepción de Certificados F30 y F30-1 de Subcontratistas (Ley N° 20.123)', area_responsable: 'RR.HH. y Control Subcontratos (Iván Gajardo)', respaldo_documento: 'Pase de Liberación de Pago EDP Subcontrato', estado: 'Control Mensual ✓' },
-  { hito_dia: 'Día 25 de cada Mes', proceso: 'Corte Mensual de Remuneraciones, Libro de Asistencia (2.3) y Horas Extra (50%)', area_responsable: 'RR.HH. Casa Matriz Linares (Iván Gajardo / Eli)', respaldo_documento: 'Ficha Tocal.xls + Pre-Cierre Nómina Día 25', estado: 'Regla Oficial Día 25 ✓' },
-  { hito_dia: 'Día 28 al 30 de cada Mes', proceso: 'Presentación de Carátula EDP + Proforma al ITO, Facturación SII y Cierre Ondac', area_responsable: 'Adm. de Contrato + Finanzas y Contabilidad', respaldo_documento: 'Carátula EDP + Proforma SII + Libro Ventas', estado: 'Cierre Financiero ✓' },
+  { hito_dia: 'Todos los Lunes (08:30 hrs)', proceso: 'Reunión de Operaciones de Lunes + Alerta Fotográfica y Revisión Sábana A3', area_responsable: 'Gerencia de Proyectos (Gonzalo Castillo) + Adm. Obra', respaldo_documento: 'Sábana A3 («Una pura papeleta») + Acta Lunes', estado: 'Ciclo Semanal Activo [OK]' },
+  { hito_dia: 'Todos los Viernes (17:00 hrs)', proceso: 'Corte de Avance Físico Curva S, Anexo 1 / Anexo 2 S11 y Visación Methodical 3/3', area_responsable: 'Oficina Técnica + Prevención APR', respaldo_documento: 'Informe Semanal PDF + Libro S11 MPS', estado: 'Ciclo Semanal Activo [OK]' },
+  { hito_dia: 'Día 20 de cada Mes', proceso: 'Recepción de Certificados F30 y F30-1 de Subcontratistas (Ley N° 20.123)', area_responsable: 'RR.HH. y Control Subcontratos (Iván Gajardo)', respaldo_documento: 'Pase de Liberación de Pago EDP Subcontrato', estado: 'Control Mensual [OK]' },
+  { hito_dia: 'Día 25 de cada Mes', proceso: 'Corte Mensual de Remuneraciones, Libro de Asistencia (2.3) y Horas Extra (50%)', area_responsable: 'RR.HH. Casa Matriz Linares (Iván Gajardo / Eli)', respaldo_documento: 'Ficha Tocal.xls + Pre-Cierre Nómina Día 25', estado: 'Regla Oficial Día 25 [OK]' },
+  { hito_dia: 'Día 28 al 30 de cada Mes', proceso: 'Presentación de Carátula EDP + Proforma al ITO, Facturación SII y Cierre Ondac', area_responsable: 'Adm. de Contrato + Finanzas y Contabilidad', respaldo_documento: 'Carátula EDP + Proforma SII + Libro Ventas', estado: 'Cierre Financiero [OK]' },
 ];
 
 function printMonthlyManagementCalendar() {
@@ -470,12 +470,17 @@ function printMonthlyManagementCalendar() {
   win.print();
 }
 
-async function loadDashboard() {
-  loading.value = true;
+async function loadDashboard(force = false) {
+  loading.value = !data.value;
   error.value = '';
   try {
-    data.value = await api.get('/dashboard');
-    await loadCompliance();
+    const dashPromise = api.getCached('/dashboard', 45000, { force });
+    const compPromise = loadCompliance();
+
+    data.value = await dashPromise;
+    loading.value = false;
+
+    await compPromise;
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -516,10 +521,10 @@ onUnmounted(() => {
 });
 
 const DESPLIEGUE_TERRITORIAL_ZONAS_TOCAL = [
-  { zona: 'Zona Centro-Norte (RM / Lampa / Valparaíso)', distancia_linares: '305 km (3,5 hrs Ruta 5)', obras_activas: 'EDS Copec Lampa / Petrobras Lampa', dotacion_desplegada: 26, volumen_uf: 18400, logistica_abastecimiento: 'Alojamiento convenio RM + Despacho directo proveedores Santiago', estado: 'Operación Activa ✓' },
-  { zona: 'Zona Maule — Casa Matriz Linares (Talca / Linares / Parral)', distancia_linares: '0–55 km (Base Central)', obras_activas: 'Pronto Copec Linares / Doña Ignacia Talca', dotacion_desplegada: 34, volumen_uf: 22900, logistica_abastecimiento: 'Abastecimiento directo Bodega Central Fundo La Granja Lote 10, Linares', estado: 'Base Logística ✓' },
-  { zona: 'Zona Ñuble y Biobío (Chillán / Concepción / Los Ángeles)', distancia_linares: '110–210 km (1,5–2,5 hrs)', obras_activas: 'Remodelación EDS Copec / Tiendas Conveniencia', dotacion_desplegada: 22, volumen_uf: 15600, logistica_abastecimiento: 'Camión Pluma TOCAL en rotación + Cuadrillas civiles regionales', estado: 'Operación Activa ✓' },
-  { zona: 'Zona Sur — Araucanía y Los Lagos (Angol / Temuco / Pto. Montt)', distancia_linares: '245–680 km (Ruta 5 Sur)', obras_activas: 'EDS Aramco Angol / Obras Combustibles Sur', dotacion_desplegada: 28, volumen_uf: 19800, logistica_abastecimiento: 'Residencia faena Art. 41 CT + Hormigón/Áridos certificados en plaza', estado: 'Operación Activa ✓' },
+  { zona: 'Zona Centro-Norte (RM / Lampa / Valparaíso)', distancia_linares: '305 km (3,5 hrs Ruta 5)', obras_activas: 'EDS Copec Lampa / Petrobras Lampa', dotacion_desplegada: 26, volumen_uf: 18400, logistica_abastecimiento: 'Alojamiento convenio RM + Despacho directo proveedores Santiago', estado: 'Operación Activa [OK]' },
+  { zona: 'Zona Maule — Casa Matriz Linares (Talca / Linares / Parral)', distancia_linares: '0–55 km (Base Central)', obras_activas: 'Pronto Copec Linares / Doña Ignacia Talca', dotacion_desplegada: 34, volumen_uf: 22900, logistica_abastecimiento: 'Abastecimiento directo Bodega Central Fundo La Granja Lote 10, Linares', estado: 'Base Logística [OK]' },
+  { zona: 'Zona Ñuble y Biobío (Chillán / Concepción / Los Ángeles)', distancia_linares: '110–210 km (1,5–2,5 hrs)', obras_activas: 'Remodelación EDS Copec / Tiendas Conveniencia', dotacion_desplegada: 22, volumen_uf: 15600, logistica_abastecimiento: 'Camión Pluma TOCAL en rotación + Cuadrillas civiles regionales', estado: 'Operación Activa [OK]' },
+  { zona: 'Zona Sur — Araucanía y Los Lagos (Angol / Temuco / Pto. Montt)', distancia_linares: '245–680 km (Ruta 5 Sur)', obras_activas: 'EDS Aramco Angol / Obras Combustibles Sur', dotacion_desplegada: 28, volumen_uf: 19800, logistica_abastecimiento: 'Residencia faena Art. 41 CT + Hormigón/Áridos certificados en plaza', estado: 'Operación Activa [OK]' },
 ];
 
 function exportTerritorialFootprintCsv() {
@@ -1047,7 +1052,7 @@ function printTerritorialFootprintReport() {
       >
         <template #actions>
           <button type="button" class="btn btn-primary btn-sm" @click="printBoardExecutiveSummary">
-            🖨️ Informe Directorio TOCAL (PDF)
+            [PDF] Informe Directorio TOCAL (PDF)
           </button>
         </template>
         <div class="stat-grid cols-4">
@@ -1086,10 +1091,10 @@ function printTerritorialFootprintReport() {
         <template #actions>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printSubcontratosRadarReport">
-              🖨️ Reporte Subcontratos F30-1 (PDF)
+              [PDF] Reporte Subcontratos F30-1 (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportSubcontratosRadarCsv">
-              📥 Exportar Subcontratos (CSV)
+              [CSV] Exportar Subcontratos (CSV)
             </button>
           </div>
         </template>
@@ -1127,7 +1132,7 @@ function printTerritorialFootprintReport() {
       >
         <template #actions>
           <button type="button" class="btn btn-ghost btn-sm" @click="printMonthlyManagementCalendar">
-            🖨️ Imprimir Calendario de Gestión (PDF)
+            [PDF] Imprimir Calendario de Gestión (PDF)
           </button>
         </template>
         <div class="tbl-wrap">
@@ -1163,10 +1168,10 @@ function printTerritorialFootprintReport() {
         <template #actions>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printTerritorialFootprintReport">
-              🖨️ Reporte Cobertura Territorial (PDF)
+              [PDF] Reporte Cobertura Territorial (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportTerritorialFootprintCsv">
-              📥 Exportar Zonas (CSV)
+              [CSV] Exportar Zonas (CSV)
             </button>
           </div>
         </template>
@@ -1206,10 +1211,10 @@ function printTerritorialFootprintReport() {
         <template #actions>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printMesaLunesActa">
-              🖨️ Imprimir Acta Lunes (PDF)
+              [PDF] Imprimir Acta Lunes (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportMesaLunesCsv">
-              📥 Exportar Mesa Lunes (CSV)
+              [CSV] Exportar Mesa Lunes (CSV)
             </button>
           </div>
         </template>
@@ -1282,7 +1287,7 @@ function printTerritorialFootprintReport() {
                 </td>
                 <td class="text-center">
                   <span class="badge" style="background:#f8fafc;color:#334155">
-                    {{ row.compromisos_pendientes }}/{{ row.compromisos_total }} tareas · 📌 {{ row.alertas_fotos_lunes }} fotos
+                    {{ row.compromisos_pendientes }}/{{ row.compromisos_total }} tareas · [FOTOS] {{ row.alertas_fotos_lunes }} fotos
                   </span>
                 </td>
                 <td class="text-right" style="white-space:nowrap">

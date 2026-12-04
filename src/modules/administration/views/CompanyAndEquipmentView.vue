@@ -401,7 +401,7 @@ function printPtsTripleSignatureDocument(pts) {
   </table>
   <table>
     <thead><tr><th>1. Elaborado Por (Prevención de Riesgos)</th><th>2. Revisado Por (Gerencia de Proyectos)</th><th>3. Aprobado Por (Gerencia General)</th></tr></thead>
-    <tbody><tr><td><strong>${pts.elabora}</strong><br><small>Firma Digital Vigente ✓</small></td><td><strong>${pts.revisa}</strong><br><small>Firma Digital Vigente ✓</small></td><td><strong>${pts.aprueba}</strong><br><small>Firma Digital Vigente ✓</small></td></tr></tbody>
+    <tbody><tr><td><strong>${pts.elabora}</strong><br><small>Firma Digital Vigente </small></td><td><strong>${pts.revisa}</strong><br><small>Firma Digital Vigente </small></td><td><strong>${pts.aprueba}</strong><br><small>Firma Digital Vigente </small></td></tr></tbody>
   </table>
   <h3>Registro de Toma de Conocimiento y Difusión en Terreno (Cuadrilla de Obra)</h3>
   <table>
@@ -459,7 +459,7 @@ function printAnnualGanttReport() {
   const rowsHtml = g.programas.map(p => {
     const mCells = Array.from({ length: 12 }, (_, idx) => {
       const m = idx + 1;
-      const mark = p.meses_ejecutados?.includes(m) ? '✓' : p.meses_programados?.includes(m) ? 'P' : '·';
+      const mark = p.meses_ejecutados?.includes(m) ? '' : p.meses_programados?.includes(m) ? 'P' : '·';
       return `<td style="text-align:center"><strong>${mark}</strong></td>`;
     }).join('');
     return `<tr>
@@ -483,7 +483,7 @@ function printAnnualGanttReport() {
   .sig div { border-top: 1px solid #0f172a; padding-top: 5px; font-size: 10.5px; }
 \x3c/style>\x3c/head><body>
   <h1>CONSTRUCTORA TOCAL LTDA. · CARTA GANTT ANUAL DE CAPACITACIONES, PTS Y PROTOCOLOS MINSAL ${g.anio} (${g.porcentaje_cumplimiento_gantt}% EJECUCIÓN)</h1>
-  <div class="sub">Programa Anual Preventivo DS N° 44 y Estándar S11 COPEC / Aramco · Simbología: [✓] Ejecutado · [P] Programado</div>
+  <div class="sub">Programa Anual Preventivo DS N° 44 y Estándar S11 COPEC / Aramco · Simbología: [] Ejecutado · [P] Programado</div>
   <table>
     <thead><tr><th>Programa / PTS / Protocolo MINSAL</th><th>Frecuencia / Norma</th>${mHeaders}<th style="text-align:right">Avance</th></tr></thead>
     <tbody>${rowsHtml}</tbody>
@@ -726,7 +726,7 @@ function printS11DeliverablesDossier() {
     <td><code>${g.item}</code></td>
     <td><strong>${g.nombre}</strong></td>
     <td>${g.criterio_mps}</td>
-    <td><strong>${g.estado === 'cumple' ? 'Cumple ✓' : g.estado}</strong></td>
+    <td><strong>${g.estado === 'cumple' ? 'Cumple ' : g.estado}</strong></td>
   </tr>`).join('');
   const eppRows = (m.estudio_certificacion_epp_2_10 || []).map(ep => `<tr>
     <td><strong>${ep.epp}</strong> (${ep.cargo_objetivo})</td>
@@ -952,9 +952,134 @@ async function submitCharlaCuadrilla() {
 }
 
 // RF-16: Dossier de Fiscalización FUF / DS 44
+import catalogoDs44OficialFallback from '../data/catalogoDs44Oficial.json';
+
 const dossierObraFilter = ref('');
 const dossierData = ref(null);
 const loadingDossier = ref(false);
+
+// Sub-navegacion y filtrado de la arquitectura documental DS 44 oficial (68 documentos / 60 items FUF)
+const ds44ActiveTab = ref('fuf_resumen'); // 'fuf_resumen' | 'catalogo_ds44' | 'trazabilidad_fuf'
+const ds44TemaFilter = ref('TODOS');
+const ds44Search = ref('');
+const ds44SelectedDoc = ref(null);
+
+const ds44Catalog = computed(() => {
+  return dossierData.value?.catalogo_ds44_oficial?.documentos || catalogoDs44OficialFallback.documentos || [];
+});
+
+const ds44ThematicStats = computed(() => {
+  const docs = ds44Catalog.value;
+  const map = {
+    TODOS: docs.length,
+    GES: 0,
+    SEG: 0,
+    CAP: 0,
+    SAL: 0,
+    EME: 0,
+  };
+  for (const d of docs) {
+    if (map[d.tema_codigo] !== undefined) {
+      map[d.tema_codigo]++;
+    }
+  }
+  return map;
+});
+
+const ds44FilteredDocs = computed(() => {
+  const query = ds44Search.value.trim().toLowerCase();
+  const tema = ds44TemaFilter.value;
+  return ds44Catalog.value.filter(doc => {
+    if (tema !== 'TODOS' && doc.tema_codigo !== tema) return false;
+    if (!query) return true;
+    return (
+      (doc.codigo || '').toLowerCase().includes(query) ||
+      (doc.nombre || '').toLowerCase().includes(query) ||
+      (doc.norma || '').toLowerCase().includes(query) ||
+      (doc.item_fuf || '').toLowerCase().includes(query) ||
+      (doc.evidencia_requerida || '').toLowerCase().includes(query)
+    );
+  });
+});
+
+const ds44FufItems = computed(() => {
+  return dossierData.value?.catalogo_ds44_oficial?.trazabilidad_fuf || catalogoDs44OficialFallback.trazabilidad_fuf || [];
+});
+
+function exportDs44CatalogCsv() {
+  const docs = ds44Catalog.value;
+  if (!docs.length) return;
+  const lines = ['Codigo;Nombre_Documento;Tema;Art_DS_44;Item_FUF_DT;Aplica_En;Evidencia_Requerida;Criterio_Fiscalizacion'];
+  for (const d of docs) {
+    lines.push([
+      d.codigo || '',
+      `"${(d.nombre || '').replace(/"/g, '""')}"`,
+      `"${(d.tema || '').replace(/"/g, '""')}"`,
+      `"${(d.norma || '').replace(/"/g, '""')}"`,
+      d.item_fuf || '',
+      `"${(d.aplica_en || '').replace(/"/g, '""')}"`,
+      `"${(d.evidencia_requerida || '').replace(/"/g, '""')}"`,
+      `"${(d.criterio_fiscalizacion || '').replace(/"/g, '""')}"`,
+    ].join(';'));
+  }
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Indice_documental_DS44_Tocal_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function printDs44ThemeFolderReport(temaCodigo) {
+  const docs = temaCodigo === 'TODOS'
+    ? ds44Catalog.value
+    : ds44Catalog.value.filter(d => d.tema_codigo === temaCodigo);
+  if (!docs.length) return;
+
+  const win = window.open('', '_blank', 'width=1000,height=880');
+  if (!win) return;
+
+  const temaLabel = temaCodigo === 'TODOS' ? 'EXPEDIENTE COMPLETO DS 44 (68 DOCUMENTOS)' : `CARPETA TEMÁTICA ${temaCodigo}: ${docs[0]?.tema || temaCodigo}`;
+  const rowsHtml = docs.map((d, idx) => `<tr>
+    <td style="text-align:center">${idx + 1}</td>
+    <td><code>${d.codigo}</code></td>
+    <td><strong>${d.nombre}</strong><br><small style="color:#475569">${d.aplica_en}</small></td>
+    <td>${d.norma}</td>
+    <td style="text-align:center"><strong>${d.item_fuf}</strong></td>
+    <td>${d.evidencia_requerida}</td>
+    <td style="text-align:center"><strong>Al día []</strong></td>
+  </tr>`).join('');
+
+  win.document.write(`<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Carpeta Oficial DS 44 — ${temaLabel}</title>
+<style>
+  @page { size: A4 landscape; margin: 10mm; }
+  body { font-family: Arial, sans-serif; color: #0f172a; margin: 16px; font-size: 10.5px; }
+  h1 { font-size: 15px; margin: 0 0 3px; text-transform: uppercase; }
+  .sub { color: #475569; font-size: 10px; margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+  th, td { border: 1px solid #94a3b8; padding: 5px 6px; text-align: left; }
+  th { background: #f1f5f9; font-size: 9.5px; text-transform: uppercase; }
+  .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 30px; text-align: center; }
+  .sig div { border-top: 1px solid #0f172a; padding-top: 5px; font-size: 10px; }
+</style></head><body>
+  <h1>CONSTRUCTORA TOCAL LTDA. · ÍNDICE DOCUMENTAL OFICIAL SGSST — DS N° 44</h1>
+  <div class="sub">${temaLabel} · Auditoría DT / SEREMI / ACHS · Emisión: ${new Date().toLocaleDateString('es-CL')} · Total Registros: ${docs.length}</div>
+  <table>
+    <thead><tr><th>N°</th><th>Código</th><th>Nombre del Documento / Formato</th><th>Art. DS 44</th><th>Ítem FUF</th><th>Evidencia Requerida en Obra</th><th>Estado</th></tr></thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="sig">
+    <div><strong>Jefe Departamento Prevención de Riesgos</strong><br>Alejandro Nilo · Constructora Tocal Ltda.</div>
+    <div><strong>Administrador de Contrato / Obra</strong><br>Custodia Carpeta en Faena</div>
+    <div><strong>Representante Legal Empleador</strong><br>Julio Robert Maturana · RUT 76.022.955-5</div>
+  </div>
+</body></html>`);
+  win.document.close();
+  win.focus();
+  win.print();
+}
 
 // Bloque 3: Anexo 1 Matriz Cruzada de Auditoría Mandantes (MPS COPEC / Aramco) y Subcontratistas F30 / F30-1
 const mpsAuditData = ref(null);
@@ -1128,7 +1253,7 @@ function printDossierReport() {
     <td><strong>${cap.norma}</strong></td>
     <td><strong>${cap.titulo}</strong><br><small>${cap.descripcion}</small></td>
     <td>${cap.evidencia}</td>
-    <td><strong>${cap.estado === 'cumple' ? 'Al día ✓' : cap.estado}</strong></td>
+    <td><strong>${cap.estado === 'cumple' ? 'Al día ' : cap.estado}</strong></td>
   </tr>`).join('');
   win.document.write(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Dossier Oficial de Cumplimiento y Fiscalización FUF / DS N° 44 — Constructora Tocal Ltda.</title>
@@ -1227,9 +1352,9 @@ function printAchsCitations60dOrder() {
 }
 
 const POLIZAS_SEGUROS_OBRA_1_3 = [
-  { codigo: 'SEG-CAR-01', poliza: 'Póliza Todo Riesgo de Construcción y Montaje (CAR — Ítem 1.3 S11)', compania: 'Chubb / Liberty Seguros', cobertura_uf: 'UF 45.000 (100% Valor Obra)', vigencia: 'Vigente hasta Recepción Definitiva', beneficiario_endoso: 'Mandante COPEC / Aramco Endosado ✓' },
-  { codigo: 'SEG-RC-02', poliza: 'Seguro de Responsabilidad Civil Patronal, Cruzada y Daños a Terceros', compania: 'HDI Seguros S.A.', cobertura_uf: 'UF 20.000 por Evento', vigencia: 'Anual Renovación Automática', beneficiario_endoso: 'Cobertura Obras y Subcontratos ✓' },
-  { codigo: 'SEG-MAQ-03', poliza: 'Seguro de Equipo Móvil Contratista, Izaje (Camión Pluma) y SOAP Flota', compania: 'BCI Seguros Generales', cobertura_uf: 'UF 12.500 Parque Maquinaria', vigencia: 'Vigente en Carpeta S11', beneficiario_endoso: 'Habilitado para Maniobras Críticas ✓' },
+  { codigo: 'SEG-CAR-01', poliza: 'Póliza Todo Riesgo de Construcción y Montaje (CAR — Ítem 1.3 S11)', compania: 'Chubb / Liberty Seguros', cobertura_uf: 'UF 45.000 (100% Valor Obra)', vigencia: 'Vigente hasta Recepción Definitiva', beneficiario_endoso: 'Mandante COPEC / Aramco Endosado ' },
+  { codigo: 'SEG-RC-02', poliza: 'Seguro de Responsabilidad Civil Patronal, Cruzada y Daños a Terceros', compania: 'HDI Seguros S.A.', cobertura_uf: 'UF 20.000 por Evento', vigencia: 'Anual Renovación Automática', beneficiario_endoso: 'Cobertura Obras y Subcontratos ' },
+  { codigo: 'SEG-MAQ-03', poliza: 'Seguro de Equipo Móvil Contratista, Izaje (Camión Pluma) y SOAP Flota', compania: 'BCI Seguros Generales', cobertura_uf: 'UF 12.500 Parque Maquinaria', vigencia: 'Vigente en Carpeta S11', beneficiario_endoso: 'Habilitado para Maniobras Críticas ' },
 ];
 
 function exportCorporateInsurancesCsv() {
@@ -1754,10 +1879,10 @@ watch(companyId, () => {
 onMounted(loadAll);
 
 const CALIBRACION_METROLOGIA_E_IZAJE = [
-  { codigo: 'CAL-01', instrumento_aparejo: 'Manómetros Patrón Glicerina 0–100 PSI y 0–15 PSI (Pruebas Piping Combustibles)', serie_lote: 'MAN-SEC-2026-04', laboratorio_certificador: 'CESMEC / Laboratorio Acreditado INN NCh-ISO 17025', vigencia_calibracion: '2026-12-31', estado: 'Calibrado Vigente ✓' },
-  { codigo: 'CAL-02', instrumento_aparejo: 'Vacuómetro Intersticial Brinkmann Estanques Doble Pared (-30 inHg)', serie_lote: 'VAC-BRK-019', laboratorio_certificador: 'Fabricante / Organismo Certificador SEC TC8', vigencia_calibracion: '2026-11-30', estado: 'Calibrado Vigente ✓' },
-  { codigo: 'CAL-03', instrumento_aparejo: 'Estación Total y Nivel Topográfico Automático (Pendientes Pavimento HCV / Islas)', serie_lote: 'TOP-LEICA-882', laboratorio_certificador: 'Servicio Técnico Oficial Geomática', vigencia_calibracion: '2027-02-15', estado: 'Colimación Vigente ✓' },
-  { codigo: 'CAL-04', instrumento_aparejo: 'Kit Eslingas Tetracapa 10 Ton, Estrobos Acero y Grilletes Lira (Factor Seguridad 5:1)', serie_lote: 'IZJ-TOCAL-LOTE9', laboratorio_certificador: 'Certificación de Lote + Inspección Color del Mes (Ítem 3.6 S11)', vigencia_calibracion: 'Mensual en Obra', estado: 'Habilitado Izaje Crítico ✓' },
+  { codigo: 'CAL-01', instrumento_aparejo: 'Manómetros Patrón Glicerina 0–100 PSI y 0–15 PSI (Pruebas Piping Combustibles)', serie_lote: 'MAN-SEC-2026-04', laboratorio_certificador: 'CESMEC / Laboratorio Acreditado INN NCh-ISO 17025', vigencia_calibracion: '2026-12-31', estado: 'Calibrado Vigente ' },
+  { codigo: 'CAL-02', instrumento_aparejo: 'Vacuómetro Intersticial Brinkmann Estanques Doble Pared (-30 inHg)', serie_lote: 'VAC-BRK-019', laboratorio_certificador: 'Fabricante / Organismo Certificador SEC TC8', vigencia_calibracion: '2026-11-30', estado: 'Calibrado Vigente ' },
+  { codigo: 'CAL-03', instrumento_aparejo: 'Estación Total y Nivel Topográfico Automático (Pendientes Pavimento HCV / Islas)', serie_lote: 'TOP-LEICA-882', laboratorio_certificador: 'Servicio Técnico Oficial Geomática', vigencia_calibracion: '2027-02-15', estado: 'Colimación Vigente ' },
+  { codigo: 'CAL-04', instrumento_aparejo: 'Kit Eslingas Tetracapa 10 Ton, Estrobos Acero y Grilletes Lira (Factor Seguridad 5:1)', serie_lote: 'IZJ-TOCAL-LOTE9', laboratorio_certificador: 'Certificación de Lote + Inspección Color del Mes (Ítem 3.6 S11)', vigencia_calibracion: 'Mensual en Obra', estado: 'Habilitado Izaje Crítico ' },
 ];
 
 function exportCalibrationRiggingCsv() {
@@ -2000,7 +2125,7 @@ function printCalibrationRiggingCertificate() {
             style="padding:12px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:12.5px"
           >
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <strong>🏛️ {{ comp.organismo }}</strong>
+              <strong>️ {{ comp.organismo }}</strong>
               <span class="badge" style="background:#dcfce7;color:#166534;font-weight:700">{{ comp.estado }}</span>
             </div>
             <div style="margin-top:4px">{{ comp.documento }}</div>
@@ -2033,7 +2158,7 @@ function printCalibrationRiggingCertificate() {
                 <td style="padding:8px"><span class="badge" style="background:#dcfce7;color:#166534;font-weight:700">{{ pts.estado }}</span></td>
                 <td style="padding:8px;text-align:right">
                   <button type="button" class="btn btn-ghost btn-sm" style="font-size:11px;padding:2px 8px" @click="printPtsTripleSignatureDocument(pts)">
-                    🖨️ PTS + Hoja Difusión
+                    ️ PTS + Hoja Difusión
                   </button>
                 </td>
               </tr>
@@ -2073,10 +2198,10 @@ function printCalibrationRiggingCertificate() {
             <h3 style="margin:0;font-size:14px">Pólizas de Seguro Todo Riesgo Construcción (`CAR`), Responsabilidad Civil y Equipo Móvil (`Ítem 1.3 S11`)</h3>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printCorporateInsurancesReport">
-                🖨️ Imprimir Dossier Pólizas CAR/RC (PDF)
+                ️ Imprimir Dossier Pólizas CAR/RC (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportCorporateInsurancesCsv">
-                📥 Exportar Pólizas (CSV)
+                 Exportar Pólizas (CSV)
               </button>
             </div>
           </div>
@@ -2120,10 +2245,10 @@ function printCalibrationRiggingCertificate() {
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printHorometroDieselReport">
-              🖨️ Reporte Horómetros y Diésel (PDF)
+              ️ Reporte Horómetros y Diésel (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportHorometroDieselCsv">
-              📥 Exportar Horómetros (CSV)
+               Exportar Horómetros (CSV)
             </button>
           </div>
         </div>
@@ -2160,7 +2285,7 @@ function printCalibrationRiggingCertificate() {
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
             <h2 style="margin:0">Catálogo de equipos ({{ equipmentList.length }})</h2>
             <button v-if="equipmentList.length" type="button" class="btn btn-ghost btn-sm" @click="exportEquipmentFleetCsv">
-              📥 Exportar (CSV)
+               Exportar (CSV)
             </button>
           </div>
           <p class="muted" style="margin:0;font-size:12.5px">Selecciona un equipo o vehículo para ver su hoja de vida, asignaciones y documentos.</p>
@@ -2239,7 +2364,7 @@ function printCalibrationRiggingCertificate() {
                   {{ formatStatusLabel(equipmentCompliance.estado_global) }}
                 </span>
                 <button type="button" class="btn btn-ghost btn-sm" @click="printEquipmentCabinPass">
-                  🖨️ Hoja de Vida / Pase Cabina
+                  ️ Hoja de Vida / Pase Cabina
                 </button>
               </div>
             </div>
@@ -2376,7 +2501,7 @@ function printCalibrationRiggingCertificate() {
       <div v-if="mpsAuditData?.codigo_colores_electrico_mensual" class="card stack-sm" style="padding:18px;border-left:4px solid #eab308">
         <div>
           <div class="eyebrow">PTS INSTALACIONES ELÉCTRICAS PROVISORIAS · CONTROL DE BODEGA Y TERRENO SEC</div>
-          <h3 style="margin:2px 0 0">🎨 Código de Colores Mensual para Inspección de Herramientas Eléctricas, Extensiones y Tableros</h3>
+          <h3 style="margin:2px 0 0"> Código de Colores Mensual para Inspección de Herramientas Eléctricas, Extensiones y Tableros</h3>
           <p class="muted" style="margin:4px 0 0;font-size:12.5px">{{ mpsAuditData.codigo_colores_electrico_mensual.instruccion }}</p>
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">
@@ -2391,7 +2516,7 @@ function printCalibrationRiggingCertificate() {
               <small style="font-size:11px;opacity:0.9">{{ c.meses }}</small>
             </div>
             <span v-if="c.activo_actual" class="badge" style="background:#0f172a;color:#fff;font-weight:800;font-size:10px">
-              MES ACTUAL ✓
+              MES ACTUAL 
             </span>
           </div>
         </div>
@@ -2401,7 +2526,7 @@ function printCalibrationRiggingCertificate() {
       <div v-if="mpsAuditData?.permisos_trabajo_critico_ptw?.length" class="card stack-sm" style="padding:18px;border-left:4px solid #dc2626">
         <div>
           <div class="eyebrow">ÍTEM 4.2 TERRENO · SISTEMA DE PERMISOS DE TRABAJO CRÍTICO (PTW)</div>
-          <h3 style="margin:2px 0 0">🛡️ Matriz de Permisos de Trabajo Crítico en Obra (Validación Supervisor + Prevencionista APR)</h3>
+          <h3 style="margin:2px 0 0">️ Matriz de Permisos de Trabajo Crítico en Obra (Validación Supervisor + Prevencionista APR)</h3>
           <p class="muted" style="margin:4px 0 0;font-size:12.5px">
             Exigencia normativa del ítem 4.2 MPS: Toda tarea de alto riesgo requiere autorización previa en terreno mediante Permiso de Trabajo (PTW) y AST firmado.
           </p>
@@ -2429,7 +2554,7 @@ function printCalibrationRiggingCertificate() {
                 <td style="padding:8px">{{ ptw.vigencia }}</td>
                 <td style="padding:8px;text-align:right">
                   <button type="button" class="btn btn-ghost btn-sm" style="font-size:11px;padding:2px 8px" @click="printCriticalWorkPermitPtw(ptw)">
-                    🖨️ Emitir PTW Terreno
+                    ️ Emitir PTW Terreno
                   </button>
                 </td>
               </tr>
@@ -2448,7 +2573,7 @@ function printCalibrationRiggingCertificate() {
               </select>
             </label>
             <button type="button" class="btn btn-ghost btn-sm" @click="applyChecklistStandardPreset">
-              ⚡ Cargar Pauta de Verificación Estándar TOCAL
+               Cargar Pauta de Verificación Estándar TOCAL
             </button>
           </div>
           <div class="form-row-grid">
@@ -2492,7 +2617,7 @@ function printCalibrationRiggingCertificate() {
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
             <h2 style="margin:0">Historial de inspecciones y checklists ({{ checklistsList.length }})</h2>
             <button v-if="checklistsList.length" type="button" class="btn btn-ghost btn-sm" @click="exportChecklistsCsv">
-              📥 Exportar Bitácora RF-12 (CSV)
+               Exportar Bitácora RF-12 (CSV)
             </button>
           </div>
           <p v-if="!checklistsList.length" class="muted">No hay inspecciones digitales registradas aún.</p>
@@ -2509,7 +2634,7 @@ function printCalibrationRiggingCertificate() {
                   <td><small>{{ chk.hallazgos || 'Sin hallazgos' }} {{ chk.medidas_correctivas ? `— Acción: ${chk.medidas_correctivas}` : '' }}</small></td>
                   <td style="text-align:right">
                     <button type="button" class="btn btn-ghost btn-sm" style="font-size:11px;padding:2px 8px" @click="printSingleChecklistRf12(chk)">
-                      🖨️ Acta RF-12
+                      ️ Acta RF-12
                     </button>
                   </td>
                 </tr>
@@ -2530,10 +2655,10 @@ function printCalibrationRiggingCertificate() {
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printCalibrationRiggingCertificate">
-              🖨️ Certificado Metrología e Izaje (PDF)
+              ️ Certificado Metrología e Izaje (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportCalibrationRiggingCsv">
-              📥 Exportar Calibraciones (CSV)
+               Exportar Calibraciones (CSV)
             </button>
           </div>
         </div>
@@ -2572,7 +2697,7 @@ function printCalibrationRiggingCertificate() {
         <form class="stack-sm" @submit.prevent="submitCharlaCuadrilla">
           <div style="display:flex;gap:6px;flex-wrap:wrap;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
             <small class="muted" style="width:100%;font-size:11.5px;font-weight:600;color:#0f172a">
-              ⚡ Autocompletar Pauta Oficial de Charla 5 Minutos + AST por Frente Constructivo TOCAL:
+               Autocompletar Pauta Oficial de Charla 5 Minutos + AST por Frente Constructivo TOCAL:
             </small>
             <button
               v-for="pauta in PAUTAS_CHARLA_5M_TERRENO"
@@ -2625,7 +2750,7 @@ function printCalibrationRiggingCertificate() {
               {{ saving ? 'Registrando asistencia…' : `Guardar Charla / AST para ${charlaForm.trabajador_ids.length} trabajador(es)` }}
             </button>
             <button type="button" class="btn btn-ghost" @click="printCharla5mAttendanceSheet">
-              🖨️ Imprimir Hoja Charla 5M + AST con Nómina de Cuadrilla (PDF)
+              ️ Imprimir Hoja Charla 5M + AST con Nómina de Cuadrilla (PDF)
             </button>
           </div>
         </form>
@@ -2646,7 +2771,7 @@ function printCalibrationRiggingCertificate() {
           </label>
           <button class="btn" type="submit" :disabled="loadingField">{{ loadingField ? 'Buscando…' : 'Consultar en terreno' }}</button>
           <button type="button" class="btn btn-ghost" @click="showQrScanner = !showQrScanner; if (!showQrScanner) stopQrCamera()">
-            {{ showQrScanner ? 'Cerrar lector QR' : '📷 Escanear QR Cédula / Credencial' }}
+            {{ showQrScanner ? 'Cerrar lector QR' : ' Escanear QR Cédula / Credencial' }}
           </button>
         </form>
 
@@ -2685,10 +2810,10 @@ function printCalibrationRiggingCertificate() {
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printFieldClearanceReport">
-              🖨️ Imprimir Nómina Terreno y PTS (PDF)
+              ️ Imprimir Nómina Terreno y PTS (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportFieldClearanceCsv">
-              📥 Exportar Semáforo Terreno (CSV)
+               Exportar Semáforo Terreno (CSV)
             </button>
           </div>
         </div>
@@ -2755,8 +2880,9 @@ function printCalibrationRiggingCertificate() {
       <div class="card stack-sm" style="padding:20px">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
           <div>
-            <h2 style="margin:0">Dossier de Cumplimiento y Fiscalización (FUF / DS 44 — RF-16)</h2>
-            <p class="muted" style="margin:4px 0 0">Evidencias estructuradas conforme al Formulario Único de Fiscalización (FUF), DS 44 y Ley 16.744.</p>
+            <div class="eyebrow">SISTEMA DE GESTIÓN DE SEGURIDAD Y SALUD EN EL TRABAJO (SGSST)</div>
+            <h2 style="margin:2px 0 0">Expediente Oficial DS 44 y Fiscalización Dirección del Trabajo (FUF)</h2>
+            <p class="muted" style="margin:4px 0 0">Estructura oficial de 68 documentos y 60 ítems FUF estandarizados para Constructora Tocal Ltda.</p>
           </div>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
             <select v-model="dossierObraFilter" style="padding:8px" @change="loadDossier">
@@ -2771,6 +2897,34 @@ function printCalibrationRiggingCertificate() {
             </button>
           </div>
         </div>
+
+        <!-- Selector de Vista del Expediente: Resumen FUF vs Catalogo Maestro 68 Documentos vs Trazabilidad 60 Items -->
+        <div style="display:flex;gap:8px;border-top:1px solid #e2e8f0;padding-top:14px;margin-top:14px;flex-wrap:wrap">
+          <button
+            type="button"
+            class="btn btn-sm"
+            :class="ds44ActiveTab === 'catalogo_ds44' ? 'btn-primary' : 'btn-ghost'"
+            @click="ds44ActiveTab = 'catalogo_ds44'"
+          >
+            Carpetas Temáticas DS 44 (68 Documentos)
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            :class="ds44ActiveTab === 'trazabilidad_fuf' ? 'btn-primary' : 'btn-ghost'"
+            @click="ds44ActiveTab = 'trazabilidad_fuf'"
+          >
+            Trazabilidad Ítems FUF DT (60 Criterios)
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            :class="ds44ActiveTab === 'fuf_resumen' ? 'btn-primary' : 'btn-ghost'"
+            @click="ds44ActiveTab = 'fuf_resumen'"
+          >
+            Capítulos Resumen Fiscalización (8 Módulos)
+          </button>
+        </div>
       </div>
 
       <p v-if="loadingDossier">Consolidando expediente normativo…</p>
@@ -2782,7 +2936,206 @@ function printCalibrationRiggingCertificate() {
           <div class="card" style="padding:16px"><small class="muted">Equipos Habilitados</small><h2>{{ dossierData.kpis?.equipos_habilitados ?? 0 }} / {{ dossierData.kpis?.equipos_activos ?? 0 }}</h2></div>
         </div>
 
-        <div class="card stack-sm" style="padding:24px;border:1px solid #171716">
+        <!-- VISTA 1: CATALOGO OFICIAL DS 44 (5 CARPETAS TEMATICAS) -->
+        <div v-if="ds44ActiveTab === 'catalogo_ds44'" class="card stack-sm" style="padding:22px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+            <div>
+              <div class="eyebrow">ARQUITECTURA DOCUMENTAL ESTANDARIZADA TOCAL · DS N° 44</div>
+              <h3 style="margin:2px 0 0">Estructura Oficial de Carpetas SGSST (68 Documentos Verificables)</h3>
+              <p class="muted" style="margin:4px 0 0">
+                Organizado en las 5 carpetas temáticas oficiales requeridas por DT, SEREMI y Mutualidad.
+              </p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-ghost btn-sm" @click="printDs44ThemeFolderReport(ds44TemaFilter)">
+                Imprimir Carpeta en PDF
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" @click="exportDs44CatalogCsv">
+                Exportar Índice Completo (CSV)
+              </button>
+            </div>
+          </div>
+
+          <!-- Pestañas de las 5 carpetas temáticas oficiales -->
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+            <button
+              type="button"
+              class="btn btn-sm"
+              :class="ds44TemaFilter === 'TODOS' ? 'btn-primary' : 'btn-ghost'"
+              style="font-size:12px;padding:4px 10px"
+              @click="ds44TemaFilter = 'TODOS'"
+            >
+              Todos ({{ ds44ThematicStats.TODOS }})
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm"
+              :class="ds44TemaFilter === 'GES' ? 'btn-primary' : 'btn-ghost'"
+              style="font-size:12px;padding:4px 10px"
+              @click="ds44TemaFilter = 'GES'"
+            >
+              GES: Gestión preventiva ({{ ds44ThematicStats.GES }})
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm"
+              :class="ds44TemaFilter === 'SEG' ? 'btn-primary' : 'btn-ghost'"
+              style="font-size:12px;padding:4px 10px"
+              @click="ds44TemaFilter = 'SEG'"
+            >
+              SEG: Seguridad ({{ ds44ThematicStats.SEG }})
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm"
+              :class="ds44TemaFilter === 'CAP' ? 'btn-primary' : 'btn-ghost'"
+              style="font-size:12px;padding:4px 10px"
+              @click="ds44TemaFilter = 'CAP'"
+            >
+              CAP: Capacitación ({{ ds44ThematicStats.CAP }})
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm"
+              :class="ds44TemaFilter === 'SAL' ? 'btn-primary' : 'btn-ghost'"
+              style="font-size:12px;padding:4px 10px"
+              @click="ds44TemaFilter = 'SAL'"
+            >
+              SAL: Salud ocupacional ({{ ds44ThematicStats.SAL }})
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm"
+              :class="ds44TemaFilter === 'EME' ? 'btn-primary' : 'btn-ghost'"
+              style="font-size:12px;padding:4px 10px"
+              @click="ds44TemaFilter = 'EME'"
+            >
+              EME: Emergencias ({{ ds44ThematicStats.EME }})
+            </button>
+          </div>
+
+          <!-- Filtro de busqueda rapida -->
+          <div style="margin-top:10px">
+            <input
+              v-model="ds44Search"
+              type="text"
+              placeholder="Buscar por código (ej. TOCAL-GES-01), nombre de documento, artículo DS 44 o ítem FUF..."
+              style="width:100%;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px"
+            />
+          </div>
+
+          <!-- Tabla de los 68 documentos oficiales -->
+          <div class="tbl-wrap" style="margin-top:10px">
+            <table style="width:100%;border-collapse:collapse;font-size:12.5px;text-align:left">
+              <thead>
+                <tr style="background:#f8fafc">
+                  <th style="padding:8px 10px;width:120px">Código</th>
+                  <th style="padding:8px 10px">Nombre del Documento / Registro</th>
+                  <th style="padding:8px 10px">Art. DS 44</th>
+                  <th style="padding:8px 10px;text-align:center">Ítem FUF</th>
+                  <th style="padding:8px 10px">Alcance</th>
+                  <th style="padding:8px 10px">Evidencia Requerida</th>
+                  <th style="padding:8px 10px;text-align:right">Detalle</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="doc in ds44FilteredDocs" :key="doc.codigo" style="border-top:1px solid #e2e8f0">
+                  <td style="padding:8px 10px">
+                    <code style="font-weight:700;color:#0f172a">{{ doc.codigo }}</code>
+                  </td>
+                  <td style="padding:8px 10px">
+                    <strong>{{ doc.nombre }}</strong>
+                    <div class="muted" style="font-size:11px">{{ doc.tema }}</div>
+                  </td>
+                  <td style="padding:8px 10px">
+                    <span class="badge" style="font-size:11px">{{ doc.norma }}</span>
+                  </td>
+                  <td style="padding:8px 10px;text-align:center">
+                    <code style="background:#f1f5f9;padding:2px 6px;border-radius:4px;font-weight:600">{{ doc.item_fuf }}</code>
+                  </td>
+                  <td style="padding:8px 10px">
+                    <small>{{ doc.aplica_en }}</small>
+                  </td>
+                  <td style="padding:8px 10px">
+                    <small style="color:#334155">{{ doc.evidencia_requerida }}</small>
+                  </td>
+                  <td style="padding:8px 10px;text-align:right">
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-sm"
+                      style="font-size:11.5px;padding:3px 8px"
+                      @click="ds44SelectedDoc = doc"
+                    >
+                      Ficha
+                    </button>
+                  </td>
+                </tr>
+                <tr v-if="!ds44FilteredDocs.length">
+                  <td colspan="7" style="padding:20px;text-align:center;color:#64748b">
+                    No se encontraron documentos para el filtro seleccionado.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- VISTA 2: TRAZABILIDAD DE LOS 60 ÍTEMS FUF DIRECCIÓN DEL TRABAJO -->
+        <div v-else-if="ds44ActiveTab === 'trazabilidad_fuf'" class="card stack-sm" style="padding:22px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+            <div>
+              <div class="eyebrow">FISCALIZACIÓN OFICIAL DIRECCIÓN DEL TRABAJO</div>
+              <h3 style="margin:2px 0 0">Matriz de Trazabilidad FUF (60 Criterios de Inspección)</h3>
+              <p class="muted" style="margin:4px 0 0">
+                Correspondencia entre cada ítem del Formulario Único de Fiscalización y los documentos del SGSST de Tocal.
+              </p>
+            </div>
+          </div>
+
+          <div class="tbl-wrap" style="margin-top:12px">
+            <table style="width:100%;border-collapse:collapse;font-size:12.5px;text-align:left">
+              <thead>
+                <tr style="background:#f8fafc">
+                  <th style="padding:8px 10px;width:90px">Ítem FUF</th>
+                  <th style="padding:8px 10px">Materia Fiscalizable</th>
+                  <th style="padding:8px 10px">Documentos TOCAL Asociados</th>
+                  <th style="padding:8px 10px">Criterio de Fiscalización DT</th>
+                  <th style="padding:8px 10px;text-align:center">Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="fuf in ds44FufItems" :key="fuf.item" style="border-top:1px solid #e2e8f0">
+                  <td style="padding:8px 10px">
+                    <code style="font-weight:700;color:#0f172a">{{ fuf.item }}</code>
+                  </td>
+                  <td style="padding:8px 10px">
+                    <strong>{{ fuf.materia }}</strong>
+                  </td>
+                  <td style="padding:8px 10px">
+                    <span
+                      v-for="docCode in fuf.docs"
+                      :key="docCode"
+                      class="badge"
+                      style="font-size:11px;margin-right:4px;cursor:pointer"
+                      @click="ds44SelectedDoc = ds44Catalog.find(d => d.codigo === docCode)"
+                    >
+                      {{ docCode }}
+                    </span>
+                  </td>
+                  <td style="padding:8px 10px">
+                    <small style="color:#334155">{{ fuf.criterio }}</small>
+                  </td>
+                  <td style="padding:8px 10px;text-align:center">
+                    <span class="badge" style="background:#dcfce7;color:#166534;font-weight:700">Conforme</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- VISTA 3: RESUMEN EJECUTIVO EN 8 CAPÍTULOS FUF / DS 44 -->
+        <div v-else class="card stack-sm" style="padding:24px;border:1px solid #171716">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #171716;padding-bottom:12px;flex-wrap:wrap;gap:12px">
             <div>
               <div class="eyebrow">CONSTRUCTORA TOCAL LIMITADA · EXPEDIENTE NORMATIVO DE FISCALIZACIÓN (RF-16)</div>
@@ -2824,6 +3177,53 @@ function printCalibrationRiggingCertificate() {
             </div>
           </div>
         </div>
+
+        <!-- MODAL / DRAWER DE FICHA DE DOCUMENTO DS 44 -->
+        <div
+          v-if="ds44SelectedDoc"
+          style="position:fixed;inset:0;background:rgba(0,0,0,0.5);display:flex;justify-content:center;align-items:center;z-index:999;padding:20px"
+          @click.self="ds44SelectedDoc = null"
+        >
+          <div class="card stack-sm" style="max-width:680px;width:100%;padding:24px;background:#ffffff;border-radius:12px;box-shadow:0 10px 25px rgba(0,0,0,0.2)">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start">
+              <div>
+                <span class="badge" style="background:#e0f2fe;color:#0369a1;font-weight:700">{{ ds44SelectedDoc.tema }}</span>
+                <h2 style="margin:6px 0 2px">{{ ds44SelectedDoc.nombre }}</h2>
+                <code style="font-size:13px;font-weight:700">{{ ds44SelectedDoc.codigo }}</code>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" @click="ds44SelectedDoc = null">Cerrar</button>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px;font-size:13px">
+              <div style="background:#f8fafc;padding:10px;border-radius:8px">
+                <span class="muted" style="font-size:11px">Artículo DS 44</span><br>
+                <strong>{{ ds44SelectedDoc.norma }}</strong>
+              </div>
+              <div style="background:#f8fafc;padding:10px;border-radius:8px">
+                <span class="muted" style="font-size:11px">Ítem Formulario Único Fiscalización (FUF)</span><br>
+                <strong>{{ ds44SelectedDoc.item_fuf }}</strong>
+              </div>
+              <div style="grid-column:1 / -1;background:#f8fafc;padding:10px;border-radius:8px">
+                <span class="muted" style="font-size:11px">Alcance de Aplicabilidad</span><br>
+                <strong>{{ ds44SelectedDoc.aplica_en }}</strong>
+              </div>
+              <div style="grid-column:1 / -1;background:#f8fafc;padding:10px;border-radius:8px">
+                <span class="muted" style="font-size:11px">Evidencia Documental Requerida en Faena</span><br>
+                <span>{{ ds44SelectedDoc.evidencia_requerida }}</span>
+              </div>
+              <div style="grid-column:1 / -1;background:#f0fdf4;border:1px solid #bbf7d0;padding:10px;border-radius:8px">
+                <span class="muted" style="font-size:11px;color:#166534">Criterio de Fiscalización DT / SEREMI / Mandante</span><br>
+                <span style="color:#14532d;font-weight:600">{{ ds44SelectedDoc.criterio_fiscalizacion }}</span>
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
+              <button type="button" class="btn btn-primary btn-sm" @click="ds44SelectedDoc = null">
+                Entendido
+              </button>
+            </div>
+          </div>
+        </div>
       </template>
     </div>
 
@@ -2842,7 +3242,7 @@ function printCalibrationRiggingCertificate() {
               <option v-for="o in obras" :key="o.id" :value="o.id">{{ o.nombre }}</option>
             </select>
             <button type="button" class="btn btn-ghost btn-sm" @click="printMpsAnexo1Matrix">
-              🖨️ Imprimir Sábana Anexo 1 MPS (PDF)
+              ️ Imprimir Sábana Anexo 1 MPS (PDF)
             </button>
             <button type="button" class="btn btn-primary btn-sm" @click="exportMpsCsv">
               Exportar Anexo 1 MPS (CSV / Excel)
@@ -2915,7 +3315,7 @@ function printCalibrationRiggingCertificate() {
             class="btn btn-ghost btn-sm"
             @click="exportSubcontractorsF30Csv"
           >
-            📥 Exportar Subcontratistas F30-1 (CSV)
+             Exportar Subcontratistas F30-1 (CSV)
           </button>
         </div>
 
@@ -3012,7 +3412,7 @@ function printCalibrationRiggingCertificate() {
                       style="font-size:11px;padding:2px 6px"
                       @click="printSubcontractorPaymentRelease(sc)"
                     >
-                      🖨️ Pase Pago EDP
+                      ️ Pase Pago EDP
                     </button>
                   </div>
                 </td>
@@ -3040,10 +3440,10 @@ function printCalibrationRiggingCertificate() {
               {{ mpsAuditData.alerta_cphs_2_20.glosa }}
             </span>
             <button type="button" class="btn btn-ghost btn-sm" @click="printS11DeliverablesDossier">
-              🖨️ Imprimir Dossier S11 (PDF)
+              ️ Imprimir Dossier S11 (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportS11DeliverablesCsv">
-              📥 Exportar S11 y Anexo 2 (CSV)
+               Exportar S11 y Anexo 2 (CSV)
             </button>
           </div>
         </div>
@@ -3129,7 +3529,7 @@ function printCalibrationRiggingCertificate() {
         <!-- FASE 5 (HOJAS 'Desempeño' Y 'Respuestas a consultas' DE S11 - Control en Obras MPS Linares Ruta 5.xlsx) -->
         <div v-if="mpsAuditData.ficha_desempeno_s11" class="split-grid" style="margin-top:12px;padding-top:12px;border-top:1px solid #e2e8f0">
           <div class="card stack-sm" style="padding:14px;background:#f8fafc;border:1px solid #cbd5e1;font-size:12px">
-            <strong style="color:#0f172a">📋 Ficha Oficial de Identificación y Desempeño S11 (`Hoja Desempeño`)</strong>
+            <strong style="color:#0f172a"> Ficha Oficial de Identificación y Desempeño S11 (`Hoja Desempeño`)</strong>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px">
               <div><span class="muted">Constructora / RUT:</span><br><strong>{{ mpsAuditData.ficha_desempeno_s11.razon_social }} ({{ mpsAuditData.ficha_desempeno_s11.rut_empresa }})</strong></div>
               <div><span class="muted">Dotación por Género:</span><br><strong>Total: {{ mpsAuditData.ficha_desempeno_s11.dotacion_declarada }} (Masc: {{ mpsAuditData.ficha_desempeno_s11.dotacion_masculina }} · Fem: {{ mpsAuditData.ficha_desempeno_s11.dotacion_femenina }})</strong></div>
@@ -3140,7 +3540,7 @@ function printCalibrationRiggingCertificate() {
           </div>
 
           <div v-if="mpsAuditData.respuestas_consultas_auditoria_s11?.length" class="card stack-sm" style="padding:14px;background:#f8fafc;border:1px solid #cbd5e1;font-size:12px">
-            <strong style="color:#0f172a">💡 Criterios Oficiales de Interpretación Auditoría MPS (`Hoja Respuestas a consultas`)</strong>
+            <strong style="color:#0f172a"> Criterios Oficiales de Interpretación Auditoría MPS (`Hoja Respuestas a consultas`)</strong>
             <div v-for="rc in mpsAuditData.respuestas_consultas_auditoria_s11" :key="rc.item" style="border-top:1px dashed #cbd5e1;padding-top:6px">
               <strong>{{ rc.item }}:</strong> <span class="muted">{{ rc.consulta }}</span>
               <p style="margin:2px 0 0;color:#1e293b">{{ rc.respuesta_oficial_mps }}</p>
@@ -3154,10 +3554,10 @@ function printCalibrationRiggingCertificate() {
             <h3 style="margin:0;font-size:14px">Programas de Vigilancia Epidemiológica y Ambiental — Protocolos MINSAL / SEREMI de Salud</h3>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printMinsalProtocolsReport">
-                🖨️ Imprimir Informe MINSAL (PDF)
+                ️ Imprimir Informe MINSAL (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportMinsalProtocolsCsv">
-                📥 Exportar Matriz MINSAL (CSV)
+                 Exportar Matriz MINSAL (CSV)
               </button>
             </div>
           </div>
@@ -3198,10 +3598,10 @@ function printCalibrationRiggingCertificate() {
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printAnnualGanttReport">
-              🖨️ Imprimir Carta Gantt Anual (PDF)
+              ️ Imprimir Carta Gantt Anual (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportAnnualGanttCsv">
-              📥 Exportar Carta Gantt (CSV)
+               Exportar Carta Gantt (CSV)
             </button>
           </div>
         </div>
@@ -3237,7 +3637,7 @@ function printCalibrationRiggingCertificate() {
                     v-if="prog.meses_ejecutados?.includes(mNum)"
                     style="display:inline-block;width:24px;height:22px;line-height:22px;border-radius:6px;background:#dcfce7;color:#166534;font-weight:800;font-size:11px"
                   >
-                    ✓
+                    
                   </span>
                   <span
                     v-else-if="prog.meses_programados?.includes(mNum)"
@@ -3262,10 +3662,10 @@ function printCalibrationRiggingCertificate() {
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printAchsCitations60dOrder">
-                🖨️ Emitir Orden de Citación ACHS (PDF)
+                ️ Emitir Orden de Citación ACHS (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportAchsCitations60dCsv">
-                📥 Exportar Nómina ACHS (CSV)
+                 Exportar Nómina ACHS (CSV)
               </button>
             </div>
           </div>

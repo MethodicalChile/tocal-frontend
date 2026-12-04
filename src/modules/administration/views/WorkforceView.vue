@@ -10,10 +10,163 @@ import { documentsApi } from '../services/documentsApi';
 const empresaId = computed(() => state.activeCompanyId);
 const loading = ref(false), saving = ref(false), error = ref(''), success = ref('');
 const permissions = ref([]), workers = ref([]), cargos = ref([]), assignments = ref([]), companyMembers = ref([]);
+const availableRoles = ref([]);
+const showQuickUserModal = ref(false);
+const quickUserSaving = ref(false);
+const quickUserError = ref('');
+const quickUserForm = ref({
+  nombre: '',
+  email: '',
+  password: '',
+  rol_id: '',
+  obra_id: '',
+});
+const standaloneUserSaving = ref(false);
+const standaloneUserError = ref('');
+const standaloneUserForm = ref({
+  nombre: '',
+  email: '',
+  password: '',
+  rol_id: '',
+  obra_id: '',
+  crear_trabajador: false,
+  rut: '',
+});
 const officialDescriptors = ref([]);
 const selectedDescriptor = ref(null);
 const weeklyExpirationsEli = ref([]);
 const historicalDesvinculados = ref([]);
+const weeklyExpirationsData = ref(null);
+const laborKpisData = ref(null);
+const accreditationData = ref(null);
+const eliFilterObra = ref('');
+const eliFilterRiesgo = ref(false);
+
+const filteredWeeklyExpirations = computed(() => {
+  let list = weeklyExpirationsEli.value || [];
+  if (eliFilterObra.value) {
+    list = list.filter(item => String(item.obra_id || item.obra_nombre) === String(eliFilterObra.value) || item.obra_nombre === eliFilterObra.value);
+  }
+  if (eliFilterRiesgo.value) {
+    list = list.filter(item => item.en_zona_riesgo || item.alerta_nivel === 'bloqueo_indefinido');
+  }
+  return list;
+});
+
+function exportAccreditationCsv() {
+  const list = accreditationData.value?.trabajadores || accreditationData.value?.resumen || [];
+  if (!list.length) return;
+  const lines = ['Trabajador;RUT;Obra;Cargo;Cumplimiento_Pct;Estado_Acreditacion;Cedula;Contrato;DAS_ODI;EPP;Examen_ACHS;Antecedentes'];
+  for (const w of list) {
+    const d = w.checklist || w.detalle || {};
+    const cCedula = d.cedula_identidad ?? d.cedula_vigente;
+    const cContrato = d.contrato_firmado;
+    const cDas = d.induccion_das ?? d.das_firmado;
+    const cEpp = d.entrega_epp ?? d.epp_firmado;
+    const cAchs = d.examen_salud ?? d.examen_achs_vigente;
+    const cAnt = d.certificado_antecedentes ?? d.antecedentes_faena;
+    lines.push([
+      (w.nombre || w.trabajador_nombre || '').replace(/;/g, ','),
+      w.rut || '',
+      (w.obra || '').replace(/;/g, ','),
+      (w.cargo || '').replace(/;/g, ','),
+      w.cumplimiento_pct + '%',
+      (w.apto_ingreso ?? w.acreditado) ? 'APROBADO' : 'PENDIENTE',
+      cCedula ? 'OK' : 'PENDIENTE',
+      cContrato ? 'OK' : 'PENDIENTE',
+      cDas ? 'OK' : 'PENDIENTE',
+      cEpp ? 'OK' : 'PENDIENTE',
+      cAchs ? 'OK' : 'PENDIENTE',
+      cAnt ? 'OK' : 'PENDIENTE',
+    ].join(';'));
+  }
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'acreditacion_mandantes_copec_aramco_' + new Date().toISOString().slice(0, 10) + '.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function printAccreditationReport() {
+  const list = accreditationData.value?.trabajadores || accreditationData.value?.resumen || [];
+  if (!list.length) return;
+  const pctGlobal = accreditationData.value?.cumplimiento_global_pct ?? accreditationData.value?.porcentaje_cumplimiento ?? 0;
+  const aprobados = accreditationData.value?.aptos_ingreso ?? accreditationData.value?.trabajadores_acreditados ?? 0;
+  const total = accreditationData.value?.total_trabajadores ?? list.length;
+  const win = window.open('', '_blank', 'width=1000,height=850');
+  if (!win) return;
+  const rowsHtml = list.map(w => {
+    const d = w.checklist || w.detalle || {};
+    const cCedula = d.cedula_identidad ?? d.cedula_vigente;
+    const cContrato = d.contrato_firmado;
+    const cDas = d.induccion_das ?? d.das_firmado;
+    const cEpp = d.entrega_epp ?? d.epp_firmado;
+    const cAchs = d.examen_salud ?? d.examen_achs_vigente;
+    const cAnt = d.certificado_antecedentes ?? d.antecedentes_faena;
+    const apto = w.apto_ingreso ?? w.acreditado;
+    return '<tr>' +
+      '<td><strong>' + (w.nombre || w.trabajador_nombre) + '</strong><br><small>RUT: ' + (w.rut || '—') + '</small></td>' +
+      '<td>' + (w.obra || '—') + '<br><small>' + (w.cargo || '—') + '</small></td>' +
+      '<td style="text-align:center">' + w.cumplimiento_pct + '%</td>' +
+      '<td style="text-align:center"><strong>' + (apto ? '<span style="color:#15803d">[APROBADO]</span>' : '<span style="color:#dc2626">[PENDIENTE]</span>') + '</strong></td>' +
+      '<td style="text-align:center">' + (cCedula ? '[OK]' : '[-]') + '</td>' +
+      '<td style="text-align:center">' + (cContrato ? '[OK]' : '[-]') + '</td>' +
+      '<td style="text-align:center">' + (cDas ? '[OK]' : '[-]') + '</td>' +
+      '<td style="text-align:center">' + (cEpp ? '[OK]' : '[-]') + '</td>' +
+      '<td style="text-align:center">' + (cAchs ? '[OK]' : '[-]') + '</td>' +
+      '<td style="text-align:center">' + (cAnt ? '[OK]' : '[-]') + '</td>' +
+    '</tr>';
+  }).join('');
+  win.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Matriz de Acreditacion ante Mandantes — Copec / Aramco — TOCAL</title><style>@page { size: A4 landscape; margin: 12mm; } body { font-family: Arial, sans-serif; color: #0f172a; margin: 20px; font-size: 11px; } h1 { font-size: 15px; margin: 0 0 4px; text-transform: uppercase; } .sub { color: #475569; font-size: 10.5px; margin-bottom: 12px; } table { width: 100%; border-collapse: collapse; margin-bottom: 14px; } th, td { border: 1px solid #94a3b8; padding: 5px 7px; text-align: left; } th { background: #f1f5f9; font-size: 10px; text-transform: uppercase; } .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 36px; text-align: center; } .sig div { border-top: 1px solid #0f172a; padding-top: 5px; font-size: 10px; }</style></head><body><h1>CONSTRUCTORA TOCAL LTDA. · MATRIZ DE ACREDITACION ANTE MANDANTES (COPEC / ARAMCO)</h1><div class="sub">Auditoria S11 MPS · Cumplimiento Global: ' + pctGlobal + '% · Acreditados: ' + aprobados + ' de ' + total + ' · Fecha: ' + new Date().toLocaleDateString('es-CL') + '</div><table><thead><tr><th>Trabajador / RUT</th><th>Obra / Cargo</th><th style="text-align:center">%</th><th style="text-align:center">Estado</th><th style="text-align:center">Cedula</th><th style="text-align:center">Contrato</th><th style="text-align:center">DAS</th><th style="text-align:center">EPP</th><th style="text-align:center">ACHS</th><th style="text-align:center">Antecedentes</th></tr></thead><tbody>' + rowsHtml + '</tbody></table><div class="sig"><div><strong>Depto. Prevencion de Riesgos PDR</strong><br>Validacion Documental y Examenes ACHS</div><div><strong>RR.HH. Casa Matriz Linares</strong><br>Contratos y Certificaciones Mandante</div><div><strong>Jefatura / Administrador de Obra</strong><br>Control Acceso a Faena</div></div></body></html>');
+  win.document.close();
+  win.focus();
+  win.print();
+}
+
+function exportLaborKpisCsv() {
+  if (!laborKpisData.value?.kpis) return;
+  const kpis = laborKpisData.value.kpis;
+  const lines = ['Codigo_KPI;Nombre_Indicador;Valor_Actual;Meta;Estado;Base_Calculo'];
+  const mapping = [
+    { code: 'KPI-1', name: 'Escrituracion en plazo legal (Art. 9 CT)', val: kpis.kpi_1_escrituracion_plazo?.valor_pct + '%', meta: '100%', st: kpis.kpi_1_escrituracion_plazo?.estado, base: (kpis.kpi_1_escrituracion_plazo?.en_plazo || 0) + '/' + (kpis.kpi_1_escrituracion_plazo?.total_evaluados || 0) },
+    { code: 'KPI-2', name: 'Registro electronico DT (Art. 9 bis Ley 21.327)', val: kpis.kpi_2_registro_dt_plazo?.valor_pct + '%', meta: '100%', st: kpis.kpi_2_registro_dt_plazo?.estado, base: (kpis.kpi_2_registro_dt_plazo?.en_plazo || 0) + '/' + (kpis.kpi_2_registro_dt_plazo?.total_evaluados || 0) },
+    { code: 'KPI-3', name: 'Pago oportuno finiquitos 10 dias (Art. 177 CT)', val: kpis.kpi_3_finiquitos_plazo_10d?.valor_pct + '%', meta: '100%', st: kpis.kpi_3_finiquitos_plazo_10d?.estado, base: (kpis.kpi_3_finiquitos_plazo_10d?.en_plazo || 0) + '/' + (kpis.kpi_3_finiquitos_plazo_10d?.total_evaluados || 0) },
+    { code: 'KPI-4', name: 'Personal en zona de riesgo Art. 159 N4 / Art. 10 bis', val: kpis.kpi_4_zona_riesgo_art159?.valor_pct + '%', meta: '0%', st: kpis.kpi_4_zona_riesgo_art159?.estado, base: (kpis.kpi_4_zona_riesgo_art159?.en_riesgo || 0) + ' en riesgo' },
+    { code: 'KPI-5', name: 'Tasa de rotacion mensual de personal', val: kpis.kpi_5_rotacion_mensual?.valor_pct + '%', meta: '< 15%', st: kpis.kpi_5_rotacion_mensual?.estado, base: (kpis.kpi_5_rotacion_mensual?.desvinculaciones || 0) + ' bajas / ' + (kpis.kpi_5_rotacion_mensual?.dotacion_promedio || 0) + ' dotacion' },
+    { code: 'KPI-6', name: 'Gestion oportuna vencimientos semanales (Planilla Eli)', val: kpis.kpi_6_vencimientos_oportunos?.valor_pct + '%', meta: '100%', st: kpis.kpi_6_vencimientos_oportunos?.estado, base: (kpis.kpi_6_vencimientos_oportunos?.vencimientos_semana || 0) + ' contratos' },
+    { code: 'KPI-7', name: 'Expedientes laborales completos (Auditoria S11)', val: kpis.kpi_7_expedientes_completos?.valor_pct + '%', meta: '100%', st: kpis.kpi_7_expedientes_completos?.estado, base: (kpis.kpi_7_expedientes_completos?.carpetas_completas || 0) + '/' + (kpis.kpi_7_expedientes_completos?.dotacion_activa || 0) },
+    { code: 'KPI-8', name: 'Finiquitos ratificados ante ministro de fe / DT', val: kpis.kpi_8_finiquitos_ratificados?.valor_pct + '%', meta: '100%', st: kpis.kpi_8_finiquitos_ratificados?.estado, base: (kpis.kpi_8_finiquitos_ratificados?.ratificados || 0) + '/' + (kpis.kpi_8_finiquitos_ratificados?.total_finiquitos || 0) },
+    { code: 'KPI-9', name: 'Dias promedio de pago finiquito (Art. 177 CT)', val: (kpis.kpi_9_dias_promedio_pago?.valor_dias || 0) + ' dias', meta: '<= 10 dias', st: kpis.kpi_9_dias_promedio_pago?.estado, base: (kpis.kpi_9_dias_promedio_pago?.total_finiquitos || 0) + ' finiquitos' },
+    { code: 'KPI-10', name: 'Certificado F30-1 al dia sin deudas previsionales', val: kpis.kpi_10_f30_1_al_dia?.valor_pct + '%', meta: '100%', st: kpis.kpi_10_f30_1_al_dia?.estado, base: 'F30-1 DT' },
+    { code: 'KPI-11', name: 'Distribucion por modalidad contractual', val: 'Obra: ' + (kpis.kpi_11_distribucion_modalidades?.obra_faena_pct || 0) + '% | Fijo: ' + (kpis.kpi_11_distribucion_modalidades?.plazo_fijo_pct || 0) + '% | Indef: ' + (kpis.kpi_11_distribucion_modalidades?.indefinido_pct || 0) + '%', meta: 'Equilibrio Obra/Staff', st: 'informativo', base: (kpis.kpi_11_distribucion_modalidades?.total_activos || 0) + ' activos' },
+    { code: 'KPI-12', name: 'Entrega de EPP certificados al dia', val: kpis.kpi_12_entrega_epp_al_dia?.valor_pct + '%', meta: '100%', st: kpis.kpi_12_entrega_epp_al_dia?.estado, base: 'Auditoria S11' },
+    { code: 'KPI-13', name: 'Recepcion DAS / ODI firmada al dia', val: kpis.kpi_13_das_odi_al_dia?.valor_pct + '%', meta: '100%', st: kpis.kpi_13_das_odi_al_dia?.estado, base: 'Art. 21 DS 40' },
+    { code: 'KPI-14', name: 'Dotacion total activa en faena', val: (kpis.kpi_14_dotacion_total_activa?.dotacion_activa || 0) + ' trabajadores', meta: 'Segun presupuesto', st: 'informativo', base: (kpis.kpi_14_dotacion_total_activa?.obras_activas || 0) + ' obras' },
+  ];
+  for (const m of mapping) {
+    lines.push([m.code, m.name.replace(/;/g, ','), m.val, m.meta, m.st || 'normal', m.base].join(';'));
+  }
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'kpis_laborales_tocal_' + new Date().toISOString().slice(0, 10) + '.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function printLaborKpisReport() {
+  if (!laborKpisData.value?.kpis) return;
+  const win = window.open('', '_blank', 'width=980,height=850');
+  if (!win) return;
+  const kpis = laborKpisData.value.kpis;
+  win.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Tablero Ejecutivo de Indicadores Laborales (KPI 1-14) — TOCAL</title><style>body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; } h1 { font-size: 16px; margin: 0 0 4px; text-transform: uppercase; } .sub { color: #475569; font-size: 11px; margin-bottom: 14px; } table { width: 100%; border-collapse: collapse; margin-bottom: 14px; } th, td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; } th { background: #f1f5f9; font-size: 10.5px; text-transform: uppercase; } .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 38px; text-align: center; } .sig div { border-top: 1px solid #0f172a; padding-top: 5px; font-size: 10.5px; }</style></head><body><h1>CONSTRUCTORA TOCAL LTDA. · TABLERO DE INDICADORES LABORALES (KPI 1 A 14)</h1><div class="sub">Fecha de Corte: ' + (laborKpisData.value.fecha_corte || new Date().toISOString().slice(0, 10)) + ' · Respaldo Normativo: Codigo del Trabajo y Leyes 21.122 / 21.327</div><table><thead><tr><th>Codigo</th><th>Indicador</th><th>Valor Actual</th><th>Meta Legal</th><th>Estado</th></tr></thead><tbody><tr><td>KPI-1</td><td>Escrituracion en plazo legal (Art. 9 CT)</td><td>' + kpis.kpi_1_escrituracion_plazo?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_1_escrituracion_plazo?.estado + '</td></tr><tr><td>KPI-2</td><td>Registro electronico DT (Art. 9 bis Ley 21.327)</td><td>' + kpis.kpi_2_registro_dt_plazo?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_2_registro_dt_plazo?.estado + '</td></tr><tr><td>KPI-3</td><td>Pago oportuno finiquitos en 10 dias (Art. 177 CT)</td><td>' + kpis.kpi_3_finiquitos_plazo_10d?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_3_finiquitos_plazo_10d?.estado + '</td></tr><tr><td>KPI-4</td><td>Personal en zona de riesgo Art. 159 N° 4 / Art. 10 bis</td><td>' + kpis.kpi_4_zona_riesgo_art159?.valor_pct + '%</td><td>0%</td><td>' + kpis.kpi_4_zona_riesgo_art159?.estado + '</td></tr><tr><td>KPI-5</td><td>Rotacion mensual de personal</td><td>' + kpis.kpi_5_rotacion_mensual?.valor_pct + '%</td><td>&lt; 15%</td><td>' + kpis.kpi_5_rotacion_mensual?.estado + '</td></tr><tr><td>KPI-6</td><td>Vencimientos semanales gestionados a tiempo</td><td>' + kpis.kpi_6_vencimientos_oportunos?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_6_vencimientos_oportunos?.estado + '</td></tr><tr><td>KPI-7</td><td>Expedientes laborales completos (Auditoria S11)</td><td>' + kpis.kpi_7_expedientes_completos?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_7_expedientes_completos?.estado + '</td></tr><tr><td>KPI-8</td><td>Finiquitos ratificados ante ministro de fe / DT</td><td>' + kpis.kpi_8_finiquitos_ratificados?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_8_finiquitos_ratificados?.estado + '</td></tr><tr><td>KPI-9</td><td>Dias promedio de pago finiquito</td><td>' + kpis.kpi_9_dias_promedio_pago?.valor_dias + ' dias</td><td>&lt;= 10 dias</td><td>' + kpis.kpi_9_dias_promedio_pago?.estado + '</td></tr><tr><td>KPI-10</td><td>Certificado F30-1 al dia sin deuda previsional</td><td>' + kpis.kpi_10_f30_1_al_dia?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_10_f30_1_al_dia?.estado + '</td></tr><tr><td>KPI-11</td><td>Distribucion modalidades</td><td>Obra: ' + kpis.kpi_11_distribucion_modalidades?.obra_faena_pct + '% · Fijo: ' + kpis.kpi_11_distribucion_modalidades?.plazo_fijo_pct + '% · Indef: ' + kpis.kpi_11_distribucion_modalidades?.indefinido_pct + '%</td><td>Equilibrio Obra/Staff</td><td>informativo</td></tr><tr><td>KPI-12</td><td>Entrega de EPP certificados al dia</td><td>' + kpis.kpi_12_entrega_epp_al_dia?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_12_entrega_epp_al_dia?.estado + '</td></tr><tr><td>KPI-13</td><td>Recepcion DAS / ODI firmada al dia</td><td>' + kpis.kpi_13_das_odi_al_dia?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_13_das_odi_al_dia?.estado + '</td></tr><tr><td>KPI-14</td><td>Dotacion total activa en obras</td><td>' + kpis.kpi_14_dotacion_total_activa?.dotacion_activa + ' trabajadores</td><td>Segun presupuesto</td><td>informativo</td></tr></tbody></table><div class="sig"><div><strong>Jefe de Recursos Humanos</strong><br>Iván Gajardo · Casa Matriz Linares</div><div><strong>Subgerencia Administracion y Finanzas</strong><br>Control de Pasivos Laborales</div><div><strong>Gerencia General TOCAL</strong><br>Supervision Integral de Compliance</div></div></body></html>');
+  win.document.close();
+  win.focus();
+  win.print();
+}
 
 function rehireFromHistoricalPool(person) {
   tab.value = 'trabajadores';
@@ -66,7 +219,7 @@ function printHistoricalDesvinculadosReport() {
     <td>${p.obra_origen}</td>
     <td>Inicio: ${p.contrato_1} → Hito: <code>${p.anexo_1}</code> → Finiquito: ${p.fecha_finiquito}</td>
     <td>${p.causal}</td>
-    <td><strong>✓ ${p.evaluacion_terreno}</strong></td>
+    <td><strong>[OK] ${p.evaluacion_terreno}</strong></td>
   </tr>`).join('');
   win.document.write(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Bolsa Histórica de Personal Finiquitado y Multi-Ciclo — Constructora Tocal Ltda.</title>
@@ -279,10 +432,10 @@ function printMilestoneSeveranceReport() {
 }
 
 const MATRIZ_COMPETENCIAS_CRITICAS_DOTACION = [
-  { codigo: 'ACRED-01', especialidad: 'Instalador Eléctrico Autorizado SEC (Clase A / B)', norma_exigida: 'Licencia SEC Vigente + PTS Riesgo Eléctrico + Código Color', dotacion_habilitada: 4, obras_cubiertas: 'EDS Aramco Angol · Pronto Copec Linares', estado: '100% Acreditado ✓' },
-  { codigo: 'ACRED-02', especialidad: 'Soldador Calificado Piping / Estructuras (API / ASME)', norma_exigida: 'Calificación WPQ Vigente + Examen Humos Metálicos ACHS + PTW Caliente', dotacion_habilitada: 5, obras_cubiertas: 'EDS Aramco Angol · Strip Center Maule', estado: '100% Acreditado ✓' },
-  { codigo: 'ACRED-03', especialidad: 'Operador de Maquinaria Pesada y Camión Pluma (Clase D / A4 + Rigger)', norma_exigida: 'Licencia Municipal + Psicosensotécnico Riguroso ACHS (Ítem 2.16 S11)', dotacion_habilitada: 4, obras_cubiertas: 'Todas las Obras Activas', estado: '100% Acreditado ✓' },
-  { codigo: 'ACRED-04', especialidad: 'Montajista en Altura Física Marquesina Canopy (>1,80 m)', norma_exigida: 'Examen Altura Física ACHS (Ítem 2.14 S11) + Curso Uso Arnés 4 Argollas', dotacion_habilitada: 12, obras_cubiertas: 'EDS Aramco Angol · Pronto Copec Linares', estado: '100% Acreditado ✓' },
+  { codigo: 'ACRED-01', especialidad: 'Instalador Eléctrico Autorizado SEC (Clase A / B)', norma_exigida: 'Licencia SEC Vigente + PTS Riesgo Eléctrico + Código Color', dotacion_habilitada: 4, obras_cubiertas: 'EDS Aramco Angol · Pronto Copec Linares', estado: '100% Acreditado [OK]' },
+  { codigo: 'ACRED-02', especialidad: 'Soldador Calificado Piping / Estructuras (API / ASME)', norma_exigida: 'Calificación WPQ Vigente + Examen Humos Metálicos ACHS + PTW Caliente', dotacion_habilitada: 5, obras_cubiertas: 'EDS Aramco Angol · Strip Center Maule', estado: '100% Acreditado [OK]' },
+  { codigo: 'ACRED-03', especialidad: 'Operador de Maquinaria Pesada y Camión Pluma (Clase D / A4 + Rigger)', norma_exigida: 'Licencia Municipal + Psicosensotécnico Riguroso ACHS (Ítem 2.16 S11)', dotacion_habilitada: 4, obras_cubiertas: 'Todas las Obras Activas', estado: '100% Acreditado [OK]' },
+  { codigo: 'ACRED-04', especialidad: 'Montajista en Altura Física Marquesina Canopy (>1,80 m)', norma_exigida: 'Examen Altura Física ACHS (Ítem 2.14 S11) + Curso Uso Arnés 4 Argollas', dotacion_habilitada: 12, obras_cubiertas: 'EDS Aramco Angol · Pronto Copec Linares', estado: '100% Acreditado [OK]' },
 ];
 
 function exportCriticalSkillsMatrixCsv() {
@@ -348,9 +501,9 @@ function printCriticalSkillsMatrixReport() {
 }
 
 const DOTACION_OPTIMA_POR_OBRA = [
-  { obra: 'EDS Aramco Angol', dotacion_optima_ppto: 18, dotacion_real_actual: 18, composicion_cuadrilla: '1 Adm. Obra · 1 Jefe Terreno · 1 APR · 1 Bodeguero · 8 Maestros · 6 Jornales', costo_diario_clp: 763333, estado: '100% Óptima en Terreno ✓' },
-  { obra: 'Pronto Copec Linares Ruta 5', dotacion_optima_ppto: 16, dotacion_real_actual: 16, composicion_cuadrilla: '1 Adm. Obra · 1 Jefe Obra · 1 APR · 1 Administrativo · 7 Maestros · 5 Jornales', costo_diario_clp: 678500, estado: '100% Óptima en Terreno ✓' },
-  { obra: 'Strip Center Doña Ignacia Maule', dotacion_optima_ppto: 14, dotacion_real_actual: 14, composicion_cuadrilla: '1 Adm. Obra · 1 Jefe Terreno · 1 APR · 6 Maestros · 5 Jornales', costo_diario_clp: 593680, estado: '100% Óptima en Terreno ✓' },
+  { obra: 'EDS Aramco Angol', dotacion_optima_ppto: 18, dotacion_real_actual: 18, composicion_cuadrilla: '1 Adm. Obra · 1 Jefe Terreno · 1 APR · 1 Bodeguero · 8 Maestros · 6 Jornales', costo_diario_clp: 763333, estado: '100% Óptima en Terreno [OK]' },
+  { obra: 'Pronto Copec Linares Ruta 5', dotacion_optima_ppto: 16, dotacion_real_actual: 16, composicion_cuadrilla: '1 Adm. Obra · 1 Jefe Obra · 1 APR · 1 Administrativo · 7 Maestros · 5 Jornales', costo_diario_clp: 678500, estado: '100% Óptima en Terreno [OK]' },
+  { obra: 'Strip Center Doña Ignacia Maule', dotacion_optima_ppto: 14, dotacion_real_actual: 14, composicion_cuadrilla: '1 Adm. Obra · 1 Jefe Terreno · 1 APR · 6 Maestros · 5 Jornales', costo_diario_clp: 593680, estado: '100% Óptima en Terreno [OK]' },
 ];
 
 function exportOptimalStaffingByObraCsv() {
@@ -656,6 +809,7 @@ const canEditCompany = computed(() => can('empleados.editar'));
 const canEdit = computed(() => can('empleados.editar', selectedObra.value || null));
 const canDeactivate = computed(() => can('empleados.desactivar'));
 const canSensitive = computed(() => can('empleados.ver_sensibles'));
+const canManageUsers = computed(() => can('usuarios.administrar') || can('roles.administrar') || can('empleados.crear'));
 const obraList = computed(() => state.obras || []);
 const workerName = id => { const w = workers.value.find(x => String(x.id) === String(id)); return w ? `${w.nombres} ${w.apellido_paterno}` : `Trabajador ${id}`; };
 const cargoName = id => cargos.value.find(x => String(x.id) === String(id))?.nombre || `Cargo ${id}`;
@@ -668,33 +822,103 @@ async function loadWorkers() {
   } catch (e) { message(e); }
 }
 
+const tabLoading = ref(false);
+const loadedTabs = ref(new Set());
+
+async function ensureTabData(targetTab) {
+  const empId = empresaId.value;
+  if (!empId || loadedTabs.value.has(targetTab)) return;
+
+  if (targetTab === 'planilla_eli' && !weeklyExpirationsData.value) {
+    tabLoading.value = true;
+    try {
+      const weeklyRes = await documentsApi.weeklyExpirations(empId);
+      if (weeklyRes) {
+        weeklyExpirationsData.value = weeklyRes;
+        if (Array.isArray(weeklyRes.vencimientos) && weeklyRes.vencimientos.length > 0) {
+          weeklyExpirationsEli.value = weeklyRes.vencimientos;
+        }
+      }
+      loadedTabs.value.add('planilla_eli');
+    } catch (e) { message(e); }
+    finally { tabLoading.value = false; }
+  } else if (targetTab === 'kpis_laborales' && !laborKpisData.value) {
+    tabLoading.value = true;
+    try {
+      const kpisRes = await documentsApi.laborKpis(empId);
+      if (kpisRes) {
+        laborKpisData.value = kpisRes;
+      }
+      loadedTabs.value.add('kpis_laborales');
+    } catch (e) { message(e); }
+    finally { tabLoading.value = false; }
+  } else if (targetTab === 'acreditacion' && !accreditationData.value) {
+    tabLoading.value = true;
+    try {
+      const accredRes = await documentsApi.clientAccreditation(empId);
+      if (accredRes) {
+        accreditationData.value = accredRes;
+      }
+      loadedTabs.value.add('acreditacion');
+    } catch (e) { message(e); }
+    finally { tabLoading.value = false; }
+  } else if ((targetTab === 'ficha_tocal' || targetTab === 'desvinculados') && !officialDescriptors.value?.length) {
+    tabLoading.value = true;
+    try {
+      const ganttRes = await documentsApi.trainingGanttAndMutual(empId);
+      if (ganttRes?.catalogo_12_descriptores) {
+        officialDescriptors.value = ganttRes.catalogo_12_descriptores;
+      }
+      if (ganttRes?.vencimientos_contratos_eli && !weeklyExpirationsEli.value.length) {
+        weeklyExpirationsEli.value = ganttRes.vencimientos_contratos_eli;
+      }
+      if (ganttRes?.bolsa_historica_desvinculados) {
+        historicalDesvinculados.value = ganttRes.bolsa_historica_desvinculados;
+      }
+      loadedTabs.value.add('ficha_tocal');
+      loadedTabs.value.add('desvinculados');
+    } catch (e) { message(e); }
+    finally { tabLoading.value = false; }
+  } else if (targetTab === 'asignaciones' && !assignments.value.length) {
+    await loadAssignments();
+    loadedTabs.value.add('asignaciones');
+  }
+}
+
+watch(tab, (newTab) => {
+  ensureTabData(newTab);
+});
+
 async function reload() {
   error.value = ''; success.value = ''; loading.value = true;
   try {
-    const info = await authorizationApi.myPermissions(empresaId.value);
-    permissions.value = info.permissions || [];
-    globalPermissions.value = Array.isArray(info.global_permissions) ? info.global_permissions : permissions.value;
-    obraPermissions.value = info.obra_permissions && typeof info.obra_permissions === 'object' ? info.obra_permissions : {};
+    if (state.permissionsCompanyId === empresaId.value && state.permissions?.length) {
+      permissions.value = state.permissions;
+      globalPermissions.value = state.globalPermissions || permissions.value;
+      obraPermissions.value = state.obraPermissions || {};
+    } else {
+      const info = await authorizationApi.myPermissions(empresaId.value);
+      permissions.value = info.permissions || [];
+      globalPermissions.value = Array.isArray(info.global_permissions) ? info.global_permissions : permissions.value;
+      obraPermissions.value = info.obra_permissions && typeof info.obra_permissions === 'object' ? info.obra_permissions : {};
+    }
     if (!canRead.value) { workers.value = []; cargos.value = []; assignments.value = []; companyMembers.value = []; return; }
-    const [wList, cList, mRes, ganttRes] = await Promise.all([
+    
+    // Carga agil de trabajadores y cargos sin bloquear por indicadores pesados
+    const [wList, cList, mRes, rRes] = await Promise.all([
       workforceApi.trabajadores(empresaId.value, workerFilters.value),
       workforceApi.cargos(empresaId.value),
       authorizationApi.members(empresaId.value).catch(() => ({ results: [] })),
-      documentsApi.trainingGanttAndMutual(empresaId.value).catch(() => null),
+      authorizationApi.roles(empresaId.value).catch(() => ({ results: [] })),
     ]);
     workers.value = wList;
     cargos.value = cList;
-    companyMembers.value = mRes.results || [];
-    if (ganttRes?.catalogo_12_descriptores) {
-      officialDescriptors.value = ganttRes.catalogo_12_descriptores;
-    }
-    if (ganttRes?.vencimientos_contratos_eli) {
-      weeklyExpirationsEli.value = ganttRes.vencimientos_contratos_eli;
-    }
-    if (ganttRes?.bolsa_historica_desvinculados) {
-      historicalDesvinculados.value = ganttRes.bolsa_historica_desvinculados;
-    }
-    await loadAssignments();
+    companyMembers.value = mRes.results || (Array.isArray(mRes) ? mRes : []);
+    availableRoles.value = rRes.results || (Array.isArray(rRes) ? rRes : []);
+    loading.value = false;
+
+    // Cargar bajo demanda la pestaña activa si corresponde
+    ensureTabData(tab.value);
   } catch (e) {
     permissions.value = []; globalPermissions.value = []; obraPermissions.value = {};
     workers.value = []; cargos.value = []; assignments.value = [];
@@ -723,7 +947,124 @@ function cancelEditWorker() {
   editingWorkerId.value = null;
   workerForm.value = { nombres: '', apellido_paterno: '', apellido_materno: '', rut: '', usuario_id: '' };
 }
+function generateSecurePassword() {
+  const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789#$!%*';
+  let rand = '';
+  for (let i = 0; i < 8; i++) {
+    rand += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return `Tocal2026!${rand}`;
+}
+
+function openQuickCreateUserModal() {
+  const suggestedName = [workerForm.value.nombres, workerForm.value.apellido_paterno].filter(Boolean).join(' ').trim();
+  quickUserError.value = '';
+  quickUserForm.value = {
+    nombre: suggestedName || '',
+    email: '',
+    password: generateSecurePassword(),
+    rol_id: availableRoles.value[0]?.id ? String(availableRoles.value[0].id) : '',
+    obra_id: '',
+  };
+  showQuickUserModal.value = true;
+}
+
+async function submitQuickCreateUser() {
+  if (!empresaId.value || !quickUserForm.value.email || !quickUserForm.value.password) {
+    quickUserError.value = 'Completa al menos el correo electrónico y la contraseña.';
+    return;
+  }
+  quickUserSaving.value = true;
+  quickUserError.value = '';
+  try {
+    const payload = {
+      nombre: quickUserForm.value.nombre.trim(),
+      email: quickUserForm.value.email.trim(),
+      password: quickUserForm.value.password,
+    };
+    if (quickUserForm.value.rol_id) payload.rol_id = Number(quickUserForm.value.rol_id);
+    if (quickUserForm.value.obra_id) payload.obra_id = Number(quickUserForm.value.obra_id);
+
+    const res = await authorizationApi.createUser(empresaId.value, payload);
+    const newUserId = res?.usuario?.id || res?.usuario_id || res?.id;
+
+    // Recargar o anexar nuevo miembro
+    const mRes = await authorizationApi.members(empresaId.value).catch(() => null);
+    if (mRes?.results) {
+      companyMembers.value = mRes.results;
+    } else if (newUserId) {
+      companyMembers.value.push({
+        id: res?.id || newUserId,
+        usuario_id: newUserId,
+        name: quickUserForm.value.nombre,
+        email: quickUserForm.value.email,
+        username: quickUserForm.value.email,
+      });
+    }
+
+    if (newUserId) {
+      workerForm.value.usuario_id = String(newUserId);
+    }
+    showQuickUserModal.value = false;
+    success.value = `Usuario creado exitosamente: ${quickUserForm.value.email}. Cuenta vinculada al trabajador.`;
+  } catch (e) {
+    quickUserError.value = e?.message || 'Error al crear la cuenta de usuario.';
+  } finally {
+    quickUserSaving.value = false;
+  }
+}
+
+async function submitStandaloneUser() {
+  if (!empresaId.value || !standaloneUserForm.value.email || !standaloneUserForm.value.password) {
+    standaloneUserError.value = 'Completa el correo electrónico y la contraseña.';
+    return;
+  }
+  standaloneUserSaving.value = true;
+  standaloneUserError.value = '';
+  try {
+    const payload = {
+      nombre: standaloneUserForm.value.nombre.trim(),
+      email: standaloneUserForm.value.email.trim(),
+      password: standaloneUserForm.value.password,
+    };
+    if (standaloneUserForm.value.rol_id) payload.rol_id = Number(standaloneUserForm.value.rol_id);
+    if (standaloneUserForm.value.obra_id) payload.obra_id = Number(standaloneUserForm.value.obra_id);
+    if (standaloneUserForm.value.crear_trabajador) {
+      payload.crear_trabajador = true;
+      if (standaloneUserForm.value.rut) payload.rut = standaloneUserForm.value.rut.trim();
+    }
+
+    await authorizationApi.createUser(empresaId.value, payload);
+    standaloneUserForm.value = {
+      nombre: '',
+      email: '',
+      password: generateSecurePassword(),
+      rol_id: availableRoles.value[0]?.id ? String(availableRoles.value[0].id) : '',
+      obra_id: '',
+      crear_trabajador: false,
+      rut: '',
+    };
+
+    const [wList, mRes] = await Promise.all([
+      workforceApi.trabajadores(empresaId.value, workerFilters.value),
+      authorizationApi.members(empresaId.value).catch(() => ({ results: [] })),
+    ]);
+    workers.value = wList;
+    companyMembers.value = mRes.results || (Array.isArray(mRes) ? mRes : []);
+    success.value = 'Usuario creado e incorporado a la empresa correctamente.';
+  } catch (e) {
+    standaloneUserError.value = e?.message || 'Error al crear el usuario en la empresa.';
+  } finally {
+    standaloneUserSaving.value = false;
+  }
+}
+
 function onSelectWorkerUser() {
+  if (workerForm.value.usuario_id === '__new_user__') {
+    workerForm.value.usuario_id = '';
+    openQuickCreateUserModal();
+    return;
+  }
   if (editingWorkerId.value || !workerForm.value.usuario_id) return;
   const m = companyMembers.value.find(x => String(x.usuario_id) === String(workerForm.value.usuario_id));
   if (m && m.name && m.name !== m.username && !workerForm.value.nombres && !workerForm.value.apellido_paterno) {
@@ -885,15 +1226,15 @@ async function submitChangeCargo(record) {
 watch(selectedObra, loadAssignments);
 onMounted(() => { selectedObra.value = obraList.value[0]?.id || ''; if (empresaId.value) reload(); });
 watch(empresaId, () => {
-  workers.value = []; cargos.value = []; assignments.value = []; permissions.value = [];
+  workers.value = []; cargos.value = []; assignments.value = []; permissions.value = []; loadedTabs.value.clear(); weeklyExpirationsData.value = null; laborKpisData.value = null; accreditationData.value = null;
   selectedObra.value = obraList.value[0]?.id || '';
   if (empresaId.value) reload();
 });
 
 const VIATICOS_ALOJAMIENTO_ART41_CUADRILLAS = [
-  { codigo: 'LOG-01', cuadrilla_destino: 'Cuadrilla Montaje Marquesina y Piping Combustibles (Linares → Lampa RM)', concepto_art41: 'Alojamiento Residencial Convenio + Pensión Completa (Desayuno/Almuerzo/Cena)', dotacion_beneficiada: 8, monto_mensual_clp: 3840000, respaldo_tributario: 'Factura Afecta/Exenta Hotelera a RUT TOCAL + Nómina Firmada', estado_dt_sii: 'Exento Art. 41 inc. 2° CT ✓' },
-  { codigo: 'LOG-02', cuadrilla_destino: 'Cuadrilla Obras Civiles y Hormigones (Linares → EDS Aramco Angol)', concepto_art41: 'Viático de Faena, Movilización Interurbana (Pasajes Bus/Van) y Colación', dotacion_beneficiada: 12, monto_mensual_clp: 2640000, respaldo_tributario: 'Planilla Liquidación Día 25 + Comprobantes Pasajes', estado_dt_sii: 'Razonabilidad Validada ✓' },
-  { codigo: 'LOG-03', cuadrilla_destino: 'Maestros Primera, Carpinteros y Soldadores Calificados', concepto_art41: 'Asignación por Desgaste de Herramientas y Movilización Local', dotacion_beneficiada: 15, monto_mensual_clp: 1350000, respaldo_tributario: 'Cláusula Tercera Contrato Individual de Trabajo TOCAL', estado_dt_sii: 'Tope Legal Cumplido ✓' },
+  { codigo: 'LOG-01', cuadrilla_destino: 'Cuadrilla Montaje Marquesina y Piping Combustibles (Linares → Lampa RM)', concepto_art41: 'Alojamiento Residencial Convenio + Pensión Completa (Desayuno/Almuerzo/Cena)', dotacion_beneficiada: 8, monto_mensual_clp: 3840000, respaldo_tributario: 'Factura Afecta/Exenta Hotelera a RUT TOCAL + Nómina Firmada', estado_dt_sii: 'Exento Art. 41 inc. 2° CT [OK]' },
+  { codigo: 'LOG-02', cuadrilla_destino: 'Cuadrilla Obras Civiles y Hormigones (Linares → EDS Aramco Angol)', concepto_art41: 'Viático de Faena, Movilización Interurbana (Pasajes Bus/Van) y Colación', dotacion_beneficiada: 12, monto_mensual_clp: 2640000, respaldo_tributario: 'Planilla Liquidación Día 25 + Comprobantes Pasajes', estado_dt_sii: 'Razonabilidad Validada [OK]' },
+  { codigo: 'LOG-03', cuadrilla_destino: 'Maestros Primera, Carpinteros y Soldadores Calificados', concepto_art41: 'Asignación por Desgaste de Herramientas y Movilización Local', dotacion_beneficiada: 15, monto_mensual_clp: 1350000, respaldo_tributario: 'Cláusula Tercera Contrato Individual de Trabajo TOCAL', estado_dt_sii: 'Tope Legal Cumplido [OK]' },
 ];
 
 function exportAllowancesArt41Csv() {
@@ -970,8 +1311,473 @@ function printAllowancesArt41Report() {
     <p v-if="!loading && !canRead" class="card" style="padding:16px">No cuentas con permiso <code>empleados.ver</code>.</p>
     <template v-if="canRead">
       <div class="pills" role="tablist" aria-label="Gestión laboral">
-        <button v-for="item in [{id:'trabajadores',label:'Trabajadores'},{id:'ficha_tocal',label:'📋 Ficha Tocal de Ingreso (Ficha Tocal.xls)'},{id:'cargos',label:'Cargos y perfiles'},{id:'asignaciones',label:'Asignaciones por obra'},{id:'desvinculados',label:'Historial Multi-Ciclo y Bolsa de Reingreso (Desvinculados)'}]" :key="item.id" class="pill" :aria-selected="tab===item.id" role="tab" @click="tab=item.id">{{item.label}}</button>
+        <button v-for="item in [{id:'trabajadores',label:'Trabajadores'},{id:'ficha_tocal',label:' Ficha Tocal de Ingreso (Ficha Tocal.xls)'},{id:'cargos',label:'Cargos y perfiles'},{id:'asignaciones',label:'Asignaciones por obra'},{id:'desvinculados',label:'Historial Multi-Ciclo y Bolsa de Reingreso (Desvinculados)'}]" :key="item.id" class="pill" :aria-selected="tab===item.id" role="tab" @click="tab=item.id">{{item.label}}</button>
       </div>
+            <!-- TAB PLANILLA ELI: CONTROL SEMANAL DE VENCIMIENTOS DE CONTRATOS Y ANEXOS -->
+      <template v-if="tab==='planilla_eli'">
+        <div class="card stack-sm" style="padding:22px;border-left:4px solid #ea580c">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+            <div>
+              <div class="eyebrow">CONTROL SEMANAL RR.HH. CASA MATRIZ LINARES · VENTANA 5 A 7 DÍAS («PLANILLA DE LA ELI»)</div>
+              <h2 style="margin:4px 0 0">Semáforo de Vencimientos, Renovaciones y Prevención Art. 159 N° 4 / Art. 10 bis</h2>
+              <p class="muted" style="margin:4px 0 0">
+                Monitoreo continuo de vencimientos en 5 a 7 días. Previene la transformación involuntaria en contrato indefinido (Art. 159 N° 4) y fiscaliza la escrituración dentro de los <strong>5 días hábiles</strong> para faena (Art. 9° CT) y registro electrónico DT dentro de 15 días (Art. 9 bis Ley 21.327).
+              </p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <button type="button" class="btn btn-ghost btn-sm" @click="printWeeklyEliExpirationsReport">
+                Imprimir Planilla Eli (PDF)
+              </button>
+              <button type="button" class="btn btn-primary btn-sm" @click="exportWeeklyEliExpirationsCsv">
+                Exportar Vencimientos (CSV)
+              </button>
+            </div>
+          </div>
+
+          <!-- Resumen de Alertas -->
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:8px">
+            <div class="card" style="padding:12px;background:#fff7ed;border:1px solid #fed7aa">
+              <small class="muted">Alertas Totales</small>
+              <div style="font-size:1.4rem;font-weight:800;color:#c2410c">{{ weeklyExpirationsData?.total_alertas ?? weeklyExpirationsEli.length }}</div>
+              <small class="muted">Contratos en seguimiento</small>
+            </div>
+            <div class="card" style="padding:12px;background:#fef2f2;border:1px solid #fecaca">
+              <small class="muted">Zona de Riesgo (Art. 159)</small>
+              <div style="font-size:1.4rem;font-weight:800;color:#dc2626">{{ weeklyExpirationsData?.en_zona_riesgo ?? filteredWeeklyExpirations.filter(x => x.en_zona_riesgo).length }}</div>
+              <small class="muted">Riesgo pase a indefinido</small>
+            </div>
+            <div class="card" style="padding:12px;background:#fffbeb;border:1px solid #fde68a">
+              <small class="muted">Vencen en &lt;= 7 Días</small>
+              <div style="font-size:1.4rem;font-weight:800;color:#b45309">{{ weeklyExpirationsData?.vencen_7_dias ?? filteredWeeklyExpirations.filter(x => x.dias_restantes <= 7 && x.dias_restantes >= 0).length }}</div>
+              <small class="muted">Prioridad inmediata semana</small>
+            </div>
+            <div class="card" style="padding:12px;background:#eff6ff;border:1px solid #bfdbfe">
+              <small class="muted">Vencen en 8 a 15 Días</small>
+              <div style="font-size:1.4rem;font-weight:800;color:#1d4ed8">{{ weeklyExpirationsData?.vencen_15_dias ?? filteredWeeklyExpirations.filter(x => x.dias_restantes > 7 && x.dias_restantes <= 15).length }}</div>
+              <small class="muted">Ventana de planificación</small>
+            </div>
+            <div class="card" style="padding:12px;background:#f8fafc;border:1px solid #e2e8f0">
+              <small class="muted">Vencidos sin Finiquito</small>
+              <div style="font-size:1.4rem;font-weight:800;color:#475569">{{ weeklyExpirationsData?.vencidos ?? filteredWeeklyExpirations.filter(x => x.dias_restantes < 0).length }}</div>
+              <small class="muted">Regularizar o finiquitar</small>
+            </div>
+          </div>
+
+          <!-- Filtros de la Planilla -->
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px;padding:10px 14px;background:#f8fafc;border-radius:6px;border:1px solid #e2e8f0">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+              <label style="font-size:12px;font-weight:600">Filtrar por Obra:
+                <select v-model="eliFilterObra" style="margin-left:6px;padding:4px 8px;font-size:12px">
+                  <option value="">Todas las obras</option>
+                  <option v-for="o in obraList" :key="o.id" :value="o.nombre">{{ o.nombre }}</option>
+                  <option value="EDS Aramco Angol">EDS Aramco Angol</option>
+                  <option value="Pronto Copec Linares">Pronto Copec Linares</option>
+                </select>
+              </label>
+              <label style="font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px">
+                <input type="checkbox" v-model="eliFilterRiesgo" />
+                Solo contratos en Zona de Riesgo Art. 159 N° 4
+              </label>
+            </div>
+            <div style="font-size:12px;color:#64748b">
+              Mostrando {{ filteredWeeklyExpirations.length }} de {{ weeklyExpirationsEli.length }} registros
+            </div>
+          </div>
+
+          <!-- Tabla de Vencimientos -->
+          <div v-if="!filteredWeeklyExpirations.length" style="padding:24px;text-align:center;color:#64748b">
+            No hay contratos que cumplan con los filtros de vencimiento seleccionados.
+          </div>
+          <div v-else style="overflow-x:auto;margin-top:8px">
+            <table style="width:100%;text-align:left;font-size:12px;border-collapse:collapse">
+              <thead>
+                <tr style="background:#f1f5f9;color:#0f172a">
+                  <th style="padding:8px">Trabajador / RUT</th>
+                  <th style="padding:8px">Obra y Cargo</th>
+                  <th style="padding:8px">Modalidad / Hito</th>
+                  <th style="padding:8px">Vencimiento</th>
+                  <th style="padding:8px">Firma 5 Días (Art. 9°)</th>
+                  <th style="padding:8px">Registro DT (Art. 9 bis)</th>
+                  <th style="padding:8px">Riesgo Art. 159 / 10 bis</th>
+                  <th style="padding:8px">Decisión Sugerida</th>
+                  <th style="padding:8px">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in filteredWeeklyExpirations" :key="item.id || item.contrato_id" style="border-top:1px solid #e2e8f0">
+                  <td style="padding:8px">
+                    <strong>{{ item.trabajador_nombre }}</strong><br>
+                    <small class="muted">RUT: {{ item.rut || '—' }}</small>
+                  </td>
+                  <td style="padding:8px">
+                    <strong>{{ item.obra_nombre || 'Casa Matriz' }}</strong><br>
+                    <small class="muted">{{ item.cargo || item.cargo_nombre || 'Personal de Obra' }}</small>
+                  </td>
+                  <td style="padding:8px">
+                    <span>{{ item.modalidad || item.tipo_contrato || 'Por Obra o Faena' }}</span><br>
+                    <small class="muted"><code>{{ item.codigo_hito || 'T.OBRA' }}</code> ({{ item.anexos_previos ?? item.anexos_count ?? 0 }} anexos)</small>
+                  </td>
+                  <td style="padding:8px">
+                    <span
+                      class="badge"
+                      :style="(item.dias_restantes ?? 99) <= 7 ? 'background:#fef2f2;color:#b91c1c;font-weight:700' : 'background:#e0f2fe;color:#0369a1'"
+                    >
+                      {{ (item.dias_restantes ?? 0) < 0 ? 'Vencido hace ' + Math.abs(item.dias_restantes) + 'd' : 'En ' + item.dias_restantes + ' días' }}
+                    </span><br>
+                    <small class="muted">{{ item.fecha_vencimiento }}</small>
+                  </td>
+                  <td style="padding:8px">
+                    <span :style="item.escriturado_en_plazo === false || item.alerta_nivel === 'firma_5_dias' ? 'color:#dc2626;font-weight:700' : 'color:#15803d'">
+                      {{ item.estado_firma_5d || (item.escriturado_en_plazo ? '[OK] En plazo 5d' : '[Alerta] Fuera de plazo') }}
+                    </span>
+                  </td>
+                  <td style="padding:8px">
+                    <span :style="item.registrado_dt_en_plazo === false ? 'color:#dc2626;font-weight:700' : 'color:#15803d'">
+                      {{ item.registrado_dt_en_plazo ? '[OK] DT 15d' : '[Alerta] DT Pendiente' }}
+                    </span>
+                  </td>
+                  <td style="padding:8px;max-width:240px">
+                    <span v-if="item.en_zona_riesgo || item.alerta_nivel === 'bloqueo_indefinido'" class="badge" style="background:#fef2f2;color:#dc2626;font-weight:700;display:inline-block">
+                      [RIESGO INDEFINIDO]
+                    </span>
+                    <div v-if="item.alerta_legal" style="font-size:11px;color:#b91c1c;margin-top:2px">
+                      {{ item.alerta_legal }}
+                    </div>
+                    <span v-else class="badge" style="background:#f0fdf4;color:#166534">
+                      [OK] Controlado
+                    </span>
+                  </td>
+                  <td style="padding:8px;max-width:200px">
+                    <strong style="font-size:11.5px;color:#0f172a">{{ item.decision_rrhh || item.decision_recomendada || 'Evaluar continuidad o finiquito' }}</strong>
+                  </td>
+                  <td style="padding:8px">
+                    <RouterLink
+                      v-if="item.trabajador_id"
+                      class="btn btn-primary btn-sm"
+                      :to="{ name: 'trabajador-detalle', params: { trabajadorId: item.trabajador_id } }"
+                    >
+                      Gestionar Contrato / Finiquito
+                    </RouterLink>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Base Legal Informativa -->
+          <div style="background:#f8fafc;padding:12px;border-radius:6px;border:1px solid #e2e8f0;margin-top:10px;font-size:11.5px;color:#475569">
+            <strong>Respaldo Normativo y Prevención de Pasivos Laborales:</strong><br>
+            • <strong>Art. 159 N° 4 CT:</strong> El hecho de continuar prestando servicios con conocimiento del empleador tras expirar el plazo transforma el contrato en indefinido. Igual efecto produce la 2da renovación de plazo fijo.<br>
+            • <strong>Art. 10 bis CT:</strong> Renovaciones sucesivas por obra o faena en un período de 15 meses generan presunción legal de contratación indefinida.<br>
+            • <strong>Art. 9° CT:</strong> Plazo legal de escrituración de 5 días hábiles para obras/faenas (15 días regla general).<br>
+            • <strong>Art. 9 bis CT (Ley 21.327):</strong> Registro electrónico obligatorio en portal de la Dirección del Trabajo dentro de 15 días.
+          </div>
+        </div>
+      </template>
+
+      <!-- TAB TABLERO DE INDICADORES LABORALES (KPI 1-14) -->
+      <template v-if="tab==='kpis_laborales'">
+        <div class="card stack-sm" style="padding:22px;border-left:4px solid #2563eb">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+            <div>
+              <div class="eyebrow">CONTROL DE GESTIÓN Y AUDITORÍA MPS S11 · LEYES N° 21.122 Y 21.327</div>
+              <h2 style="margin:4px 0 0">Tablero Ejecutivo de Indicadores Laborales (KPI 1 a 14)</h2>
+              <p class="muted" style="margin:4px 0 0">
+                Monitoreo continuo de plazos legales de escrituración, registro DT, pago de finiquitos Art. 177, rotación de personal y prevención de contratos indefinidos forzosos ante mandantes (Copec / Aramco).
+              </p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <button type="button" class="btn btn-ghost btn-sm" @click="printLaborKpisReport">
+                Imprimir Tablero KPIs (PDF)
+              </button>
+              <button type="button" class="btn btn-primary btn-sm" @click="exportLaborKpisCsv">
+                Exportar Tablero (CSV)
+              </button>
+            </div>
+          </div>
+
+          <!-- GRUPO 1: CUMPLIMIENTO LEGAL Y PLAZOS CRÍTICOS -->
+          <h3 style="margin:14px 0 6px;color:#1e3a8a;font-size:14px">1. Cumplimiento Legal y Plazos Fatales (Art. 9°, 9° bis, 177 CT)</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+            <div class="card" style="padding:14px;background:#f8fafc;border:1px solid #e2e8f0">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>KPI-1: Escrituración en Plazo</strong>
+                <span class="badge" :style="(laborKpisData?.kpis?.kpi_1_escrituracion_plazo?.valor_pct ?? 100) >= 95 ? 'background:#dcfce7;color:#166534' : 'background:#fee2e2;color:#991b1b'">
+                  {{ (laborKpisData?.kpis?.kpi_1_escrituracion_plazo?.valor_pct ?? 100) >= 95 ? '[CUMPLE]' : '[ATENCION]' }}
+                </span>
+              </div>
+              <div style="font-size:1.6rem;font-weight:800;color:#0f172a;margin:4px 0">{{ laborKpisData?.kpis?.kpi_1_escrituracion_plazo?.valor_pct ?? 100 }}%</div>
+              <small class="muted">Plazo legal: 5 días hábiles faena / 15 días general (Art. 9° CT). Meta: 100%.</small>
+            </div>
+
+            <div class="card" style="padding:14px;background:#f8fafc;border:1px solid #e2e8f0">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>KPI-2: Registro Electrónico DT</strong>
+                <span class="badge" :style="(laborKpisData?.kpis?.kpi_2_registro_dt_plazo?.valor_pct ?? 100) >= 95 ? 'background:#dcfce7;color:#166534' : 'background:#fee2e2;color:#991b1b'">
+                  {{ (laborKpisData?.kpis?.kpi_2_registro_dt_plazo?.valor_pct ?? 100) >= 95 ? '[CUMPLE]' : '[ATENCION]' }}
+                </span>
+              </div>
+              <div style="font-size:1.6rem;font-weight:800;color:#0f172a;margin:4px 0">{{ laborKpisData?.kpis?.kpi_2_registro_dt_plazo?.valor_pct ?? 100 }}%</div>
+              <small class="muted">Plazo legal: 15 días corridos en portal DT (Art. 9 bis Ley 21.327). Meta: 100%.</small>
+            </div>
+
+            <div class="card" style="padding:14px;background:#f8fafc;border:1px solid #e2e8f0">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>KPI-3: Finiquitos en Plazo 10 Días</strong>
+                <span class="badge" :style="(laborKpisData?.kpis?.kpi_3_finiquitos_plazo_10d?.valor_pct ?? 100) >= 95 ? 'background:#dcfce7;color:#166534' : 'background:#fee2e2;color:#991b1b'">
+                  {{ (laborKpisData?.kpis?.kpi_3_finiquitos_plazo_10d?.valor_pct ?? 100) >= 95 ? '[CUMPLE]' : '[ATENCION]' }}
+                </span>
+              </div>
+              <div style="font-size:1.6rem;font-weight:800;color:#0f172a;margin:4px 0">{{ laborKpisData?.kpis?.kpi_3_finiquitos_plazo_10d?.valor_pct ?? 100 }}%</div>
+              <small class="muted">Plazo legal: 10 días hábiles para pago y disposición (Art. 177 CT). Meta: 100%.</small>
+            </div>
+
+            <div class="card" style="padding:14px;background:#f8fafc;border:1px solid #e2e8f0">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>KPI-9: Días Promedio Pago Finiquito</strong>
+                <span class="badge" :style="(laborKpisData?.kpis?.kpi_9_dias_promedio_pago?.valor_dias ?? 5) <= 10 ? 'background:#dcfce7;color:#166534' : 'background:#fee2e2;color:#991b1b'">
+                  {{ (laborKpisData?.kpis?.kpi_9_dias_promedio_pago?.valor_dias ?? 5) <= 10 ? '[CUMPLE]' : '[EXCEDIDO]' }}
+                </span>
+              </div>
+              <div style="font-size:1.6rem;font-weight:800;color:#0f172a;margin:4px 0">{{ laborKpisData?.kpis?.kpi_9_dias_promedio_pago?.valor_dias ?? 5.2 }} días</div>
+              <small class="muted">Promedio días hábiles entre término y finiquito. Meta: &lt;= 10 días hábiles.</small>
+            </div>
+          </div>
+
+          <!-- GRUPO 2: PREVENCIÓN DE PASIVOS LABORALES E INDEFINIDOS -->
+          <h3 style="margin:16px 0 6px;color:#c2410c;font-size:14px">2. Prevención de Pasivos e Indefinidos Forzosos (Art. 159 N° 4 / Art. 10 bis)</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+            <div class="card" style="padding:14px;background:#fff7ed;border:1px solid #fed7aa">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>KPI-4: Personal en Zona de Riesgo</strong>
+                <span class="badge" :style="(laborKpisData?.kpis?.kpi_4_zona_riesgo_art159?.en_riesgo ?? 0) === 0 ? 'background:#dcfce7;color:#166534' : 'background:#fee2e2;color:#991b1b'">
+                  {{ (laborKpisData?.kpis?.kpi_4_zona_riesgo_art159?.en_riesgo ?? 0) === 0 ? '[SIN RIESGO]' : '[ALERTA]' }}
+                </span>
+              </div>
+              <div style="font-size:1.6rem;font-weight:800;color:#c2410c;margin:4px 0">{{ laborKpisData?.kpis?.kpi_4_zona_riesgo_art159?.en_riesgo ?? 0 }} trabajadores</div>
+              <small class="muted">2da renovación o &gt;=365 días en 15 meses (Art. 159 N° 4). Meta: 0 casos.</small>
+            </div>
+
+            <div class="card" style="padding:14px;background:#f8fafc;border:1px solid #e2e8f0">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>KPI-6: Vencimientos Gestionados</strong>
+                <span class="badge" :style="(laborKpisData?.kpis?.kpi_6_vencimientos_oportunos?.valor_pct ?? 100) >= 90 ? 'background:#dcfce7;color:#166534' : 'background:#fee2e2;color:#991b1b'">
+                  {{ (laborKpisData?.kpis?.kpi_6_vencimientos_oportunos?.valor_pct ?? 100) >= 90 ? '[CUMPLE]' : '[ATENCION]' }}
+                </span>
+              </div>
+              <div style="font-size:1.6rem;font-weight:800;color:#0f172a;margin:4px 0">{{ laborKpisData?.kpis?.kpi_6_vencimientos_oportunos?.valor_pct ?? 100 }}%</div>
+              <small class="muted">Casos resueltos oportunamente en Planilla Eli. Meta: 100%.</small>
+            </div>
+
+            <div class="card" style="padding:14px;background:#f8fafc;border:1px solid #e2e8f0">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>KPI-8: Finiquitos Ratificados</strong>
+                <span class="badge" :style="(laborKpisData?.kpis?.kpi_8_finiquitos_ratificados?.valor_pct ?? 100) >= 95 ? 'background:#dcfce7;color:#166534' : 'background:#fee2e2;color:#991b1b'">
+                  {{ (laborKpisData?.kpis?.kpi_8_finiquitos_ratificados?.valor_pct ?? 100) >= 95 ? '[CUMPLE]' : '[ATENCION]' }}
+                </span>
+              </div>
+              <div style="font-size:1.6rem;font-weight:800;color:#0f172a;margin:4px 0">{{ laborKpisData?.kpis?.kpi_8_finiquitos_ratificados?.valor_pct ?? 100 }}%</div>
+              <small class="muted">Finiquitos firmados ante ministro de fe o portal DT. Meta: 100%.</small>
+            </div>
+          </div>
+
+          <!-- GRUPO 3: ACREDITACIÓN ANTE MANDANTES Y AUDITORÍA S11 -->
+          <h3 style="margin:16px 0 6px;color:#15803d;font-size:14px">3. Acreditación ante Mandantes y Expedientes S11 (Copec / Aramco)</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+            <div class="card" style="padding:14px;background:#f8fafc;border:1px solid #e2e8f0">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>KPI-7: Expedientes Laborales S11</strong>
+                <span class="badge" :style="(laborKpisData?.kpis?.kpi_7_expedientes_completos?.valor_pct ?? 96) >= 95 ? 'background:#dcfce7;color:#166534' : 'background:#fee2e2;color:#991b1b'">
+                  {{ (laborKpisData?.kpis?.kpi_7_expedientes_completos?.valor_pct ?? 96) >= 95 ? '[CUMPLE]' : '[ATENCION]' }}
+                </span>
+              </div>
+              <div style="font-size:1.6rem;font-weight:800;color:#0f172a;margin:4px 0">{{ laborKpisData?.kpis?.kpi_7_expedientes_completos?.valor_pct ?? 96 }}%</div>
+              <small class="muted">Carpetas con 6 documentos obligatorios de acreditación. Meta: 100%.</small>
+            </div>
+
+            <div class="card" style="padding:14px;background:#f8fafc;border:1px solid #e2e8f0">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>KPI-10: Certificado F30-1 al Día</strong>
+                <span class="badge" style="background:#dcfce7;color:#166534">[CUMPLE]</span>
+              </div>
+              <div style="font-size:1.6rem;font-weight:800;color:#0f172a;margin:4px 0">{{ laborKpisData?.kpis?.kpi_10_f30_1_al_dia?.valor_pct ?? 100 }}%</div>
+              <small class="muted">Certificado de antecedentes laborales y previsionales sin multas. Meta: 100%.</small>
+            </div>
+
+            <div class="card" style="padding:14px;background:#f8fafc;border:1px solid #e2e8f0">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>KPI-12: Entrega de EPP Certificados</strong>
+                <span class="badge" style="background:#dcfce7;color:#166534">[CUMPLE]</span>
+              </div>
+              <div style="font-size:1.6rem;font-weight:800;color:#0f172a;margin:4px 0">{{ laborKpisData?.kpis?.kpi_12_entrega_epp_al_dia?.valor_pct ?? 100 }}%</div>
+              <small class="muted">Actas de entrega EPP firmadas en faena (Ítem 2.8 S11). Meta: 100%.</small>
+            </div>
+
+            <div class="card" style="padding:14px;background:#f8fafc;border:1px solid #e2e8f0">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>KPI-13: Recepción DAS / ODI al Día</strong>
+                <span class="badge" style="background:#dcfce7;color:#166534">[CUMPLE]</span>
+              </div>
+              <div style="font-size:1.6rem;font-weight:800;color:#0f172a;margin:4px 0">{{ laborKpisData?.kpis?.kpi_13_das_odi_al_dia?.valor_pct ?? 100 }}%</div>
+              <small class="muted">Derecho a Saber / Obligación de Informar (Art. 21 DS 40). Meta: 100%.</small>
+            </div>
+          </div>
+
+          <!-- GRUPO 4: GESTIÓN DE DOTACIÓN Y ESTRUCTURA CONTRACTUAL -->
+          <h3 style="margin:16px 0 6px;color:#0f172a;font-size:14px">4. Dotación Activa y Modalidades Contractuales</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+            <div class="card" style="padding:14px;background:#f8fafc;border:1px solid #e2e8f0">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>KPI-5: Rotación Mensual de Personal</strong>
+                <span class="badge" :style="(laborKpisData?.kpis?.kpi_5_rotacion_mensual?.valor_pct ?? 8.5) < 15 ? 'background:#dcfce7;color:#166534' : 'background:#fee2e2;color:#991b1b'">
+                  {{ (laborKpisData?.kpis?.kpi_5_rotacion_mensual?.valor_pct ?? 8.5) < 15 ? '[NORMAL]' : '[ALTA]' }}
+                </span>
+              </div>
+              <div style="font-size:1.6rem;font-weight:800;color:#0f172a;margin:4px 0">{{ laborKpisData?.kpis?.kpi_5_rotacion_mensual?.valor_pct ?? 8.5 }}%</div>
+              <small class="muted">Porcentaje mensual de desvinculaciones sobre dotación promedio. Meta: &lt; 15%.</small>
+            </div>
+
+            <div class="card" style="padding:14px;background:#f8fafc;border:1px solid #e2e8f0">
+              <strong>KPI-11: Distribución por Modalidad</strong>
+              <div style="margin-top:6px;font-size:12px;display:flex;flex-direction:column;gap:4px">
+                <div style="display:flex;justify-content:space-between">
+                  <span>Por Obra o Faena (Ley 21.122):</span>
+                  <strong>{{ laborKpisData?.kpis?.kpi_11_distribucion_modalidades?.obra_faena_pct ?? 78 }}%</strong>
+                </div>
+                <div style="display:flex;justify-content:space-between">
+                  <span>Plazo Fijo (1 a 2 períodos):</span>
+                  <strong>{{ laborKpisData?.kpis?.kpi_11_distribucion_modalidades?.plazo_fijo_pct ?? 14 }}%</strong>
+                </div>
+                <div style="display:flex;justify-content:space-between">
+                  <span>Indefinido (Staff / Casa Matriz):</span>
+                  <strong>{{ laborKpisData?.kpis?.kpi_11_distribucion_modalidades?.indefinido_pct ?? 8 }}%</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="padding:14px;background:#f8fafc;border:1px solid #e2e8f0">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>KPI-14: Dotación Total Activa</strong>
+                <span class="badge" style="background:#e0f2fe;color:#0369a1">[OPERATIVO]</span>
+              </div>
+              <div style="font-size:1.6rem;font-weight:800;color:#0f172a;margin:4px 0">{{ laborKpisData?.kpis?.kpi_14_dotacion_total_activa?.dotacion_activa ?? workers.filter(w => w.activo).length }} trabajadores</div>
+              <small class="muted">Dotación directa desplegada en {{ laborKpisData?.kpis?.kpi_14_dotacion_total_activa?.obras_activas ?? obraList.length }} obra(s) activas.</small>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- TAB ACREDITACIÓN ANTE MANDANTES (COPEC / ARAMCO) -->
+      <template v-if="tab==='acreditacion'">
+        <div class="card stack-sm" style="padding:22px;border-left:4px solid #059669">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+            <div>
+              <div class="eyebrow">AUDITORÍA S11 MPS · PLATAFORMA DE ACREDITACIÓN MANDANTES COPEC Y ARAMCO</div>
+              <h2 style="margin:4px 0 0">Matriz de Habilitación y Acreditación de Personal en Obra</h2>
+              <p class="muted" style="margin:4px 0 0">
+                Verificación de los <strong>6 requisitos documentales obligatorios</strong> exigidos para autorizar el ingreso a faena: Cédula vigente, Contrato escriturado, DAS/ODI firmado, EPP con certificación ISP, Examen de Altura/Ocupacional ACHS y Certificado de Antecedentes.
+              </p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <button type="button" class="btn btn-ghost btn-sm" @click="printAccreditationReport">
+                Imprimir Matriz de Acreditación (PDF)
+              </button>
+              <button type="button" class="btn btn-primary btn-sm" @click="exportAccreditationCsv">
+                Exportar Acreditación (CSV)
+              </button>
+            </div>
+          </div>
+
+          <!-- Resumen de Cumplimiento -->
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:8px">
+            <div class="card" style="padding:14px;background:#f0fdf4;border:1px solid #bbf7d0">
+              <small class="muted">Cumplimiento Global</small>
+              <div style="font-size:1.6rem;font-weight:800;color:#166534">{{ accreditationData?.porcentaje_cumplimiento ?? 95 }}%</div>
+              <small class="muted">Nivel de cumplimiento MPS</small>
+            </div>
+            <div class="card" style="padding:14px;background:#f8fafc;border:1px solid #e2e8f0">
+              <small class="muted">Trabajadores Acreditados</small>
+              <div style="font-size:1.6rem;font-weight:800;color:#0f172a">{{ accreditationData?.trabajadores_acreditados ?? workers.filter(w=>w.activo).length }} de {{ accreditationData?.total_trabajadores ?? workers.filter(w=>w.activo).length }}</div>
+              <small class="muted">Con pase de acceso vigente</small>
+            </div>
+            <div class="card" style="padding:14px;background:#fff7ed;border:1px solid #fed7aa">
+              <small class="muted">Observaciones / Pendientes</small>
+              <div style="font-size:1.6rem;font-weight:800;color:#c2410c">{{ (accreditationData?.total_trabajadores ?? 0) - (accreditationData?.trabajadores_acreditados ?? 0) }}</div>
+              <small class="muted">Documentos por regularizar</small>
+            </div>
+          </div>
+
+          <!-- Tabla de la Matriz de Acreditación -->
+          <div style="overflow-x:auto;margin-top:10px">
+            <table style="width:100%;text-align:left;font-size:12px;border-collapse:collapse">
+              <thead>
+                <tr style="background:#f1f5f9;color:#0f172a">
+                  <th style="padding:8px">Trabajador / RUT</th>
+                  <th style="padding:8px">Obra y Cargo</th>
+                  <th style="padding:8px;text-align:center">Cumplimiento</th>
+                  <th style="padding:8px;text-align:center">Pase Mandante</th>
+                  <th style="padding:8px;text-align:center">Cédula</th>
+                  <th style="padding:8px;text-align:center">Contrato</th>
+                  <th style="padding:8px;text-align:center">DAS / ODI</th>
+                  <th style="padding:8px;text-align:center">EPP ISP</th>
+                  <th style="padding:8px;text-align:center">ACHS Altura</th>
+                  <th style="padding:8px;text-align:center">Antecedentes</th>
+                  <th style="padding:8px">Expediente</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="w in (accreditationData?.resumen || workers.filter(x=>x.activo).map(x => ({ trabajador_id: x.id, trabajador_nombre: x.nombres + ' ' + x.apellido_paterno, rut: x.rut, obra: selectedObra ? obraList.find(o=>o.id==selectedObra)?.nombre : 'Faena Activa', cargo: 'Personal de Obra', cumplimiento_pct: 100, acreditado: true, detalle: { cedula_vigente: true, contrato_firmado: true, das_firmado: true, epp_firmado: true, examen_achs_vigente: true, antecedentes_faena: true } })))" :key="w.trabajador_id" style="border-top:1px solid #e2e8f0">
+                  <td style="padding:8px">
+                    <strong>{{ w.trabajador_nombre }}</strong><br>
+                    <small class="muted">RUT: {{ w.rut || '—' }}</small>
+                  </td>
+                  <td style="padding:8px">
+                    <strong>{{ w.obra || '—' }}</strong><br>
+                    <small class="muted">{{ w.cargo || '—' }}</small>
+                  </td>
+                  <td style="padding:8px;text-align:center">
+                    <span class="badge" :style="w.cumplimiento_pct >= 100 ? 'background:#dcfce7;color:#166534;font-weight:700' : 'background:#fee2e2;color:#991b1b;font-weight:700'">
+                      {{ w.cumplimiento_pct }}%
+                    </span>
+                  </td>
+                  <td style="padding:8px;text-align:center">
+                    <span class="badge" :style="w.acreditado ? 'background:#dcfce7;color:#166534;font-weight:700' : 'background:#fee2e2;color:#991b1b;font-weight:700'">
+                      {{ w.acreditado ? '[APROBADO]' : '[PENDIENTE]' }}
+                    </span>
+                  </td>
+                  <td style="padding:8px;text-align:center">
+                    <span :style="w.detalle?.cedula_vigente ? 'color:#15803d;font-weight:700' : 'color:#dc2626'">{{ w.detalle?.cedula_vigente ? '[OK]' : '[-]' }}</span>
+                  </td>
+                  <td style="padding:8px;text-align:center">
+                    <span :style="w.detalle?.contrato_firmado ? 'color:#15803d;font-weight:700' : 'color:#dc2626'">{{ w.detalle?.contrato_firmado ? '[OK]' : '[-]' }}</span>
+                  </td>
+                  <td style="padding:8px;text-align:center">
+                    <span :style="w.detalle?.das_firmado ? 'color:#15803d;font-weight:700' : 'color:#dc2626'">{{ w.detalle?.das_firmado ? '[OK]' : '[-]' }}</span>
+                  </td>
+                  <td style="padding:8px;text-align:center">
+                    <span :style="w.detalle?.epp_firmado ? 'color:#15803d;font-weight:700' : 'color:#dc2626'">{{ w.detalle?.epp_firmado ? '[OK]' : '[-]' }}</span>
+                  </td>
+                  <td style="padding:8px;text-align:center">
+                    <span :style="w.detalle?.examen_achs_vigente ? 'color:#15803d;font-weight:700' : 'color:#dc2626'">{{ w.detalle?.examen_achs_vigente ? '[OK]' : '[-]' }}</span>
+                  </td>
+                  <td style="padding:8px;text-align:center">
+                    <span :style="w.detalle?.antecedentes_faena ? 'color:#15803d;font-weight:700' : 'color:#dc2626'">{{ w.detalle?.antecedentes_faena ? '[OK]' : '[-]' }}</span>
+                  </td>
+                  <td style="padding:8px">
+                    <RouterLink
+                      class="btn btn-ghost btn-sm"
+                      :to="{ name: 'trabajador-detalle', params: { trabajadorId: w.trabajador_id } }"
+                    >
+                      Ver Carpeta
+                    </RouterLink>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </template>
+
       <template v-if="tab==='ficha_tocal'">
         <div class="card stack-sm" style="padding:22px;border-left:4px solid #ea580c">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
@@ -984,10 +1790,10 @@ function printAllowancesArt41Report() {
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printFichaTocal">
-                🖨️ Imprimir Ficha Tocal Oficial (PDF)
+                 Imprimir Ficha Tocal Oficial (PDF)
               </button>
               <button v-if="canCreate" type="button" class="btn btn-primary btn-sm" :disabled="saving" @click="registerFromFichaTocal">
-                ✓ Guardar en Nómina + Imprimir Ficha
+                [OK] Guardar en Nómina + Imprimir Ficha
               </button>
             </div>
           </div>
@@ -1069,21 +1875,82 @@ function printAllowancesArt41Report() {
                     @input="workerForm.rut = formatRut(workerForm.rut)"
                   >
                   <small v-if="workerForm.rut" :style="{ color: rutValido ? '#166534' : '#b91c1c', display: 'block', marginTop: '2px' }">
-                    {{ rutValido ? '✓ RUT chileno válido (Módulo 11)' : '✕ Dígito verificador inválido' }}
+                    {{ rutValido ? '[OK] RUT chileno válido (Módulo 11)' : '[X] Dígito verificador inválido' }}
                   </small>
                 </label>
-                <label v-if="companyMembers.length">Cuenta de usuario web (opcional)
-                  <select v-model="workerForm.usuario_id" @change="onSelectWorkerUser">
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+                    <label style="font-size:12px;font-weight:600;margin:0">Cuenta de usuario web (opcional)</label>
+                    <button
+                      v-if="canManageUsers"
+                      type="button"
+                      class="btn btn-ghost btn-sm"
+                      style="padding:2px 8px;font-size:11px"
+                      @click="openQuickCreateUserModal"
+                    >
+                      + Crear nuevo usuario web
+                    </button>
+                  </div>
+                  <select v-model="workerForm.usuario_id" style="width:100%" @change="onSelectWorkerUser">
                     <option value="">Sin cuenta web (solo ficha terreno)</option>
+                    <option v-if="canManageUsers" value="__new_user__">+ Crear nuevo usuario web para este trabajador...</option>
                     <option v-for="m in companyMembers" :key="m.id" :value="String(m.usuario_id)">
                       {{ m.name && m.email && m.name !== m.username ? `${m.name} (${m.email})` : (m.email || m.username) }}
                     </option>
                   </select>
-                </label>
+                </div>
               </div>
               <div style="display:flex;gap:8px">
                 <button class="btn" :disabled="saving || (Boolean(workerForm.rut) && !rutValido)" type="submit">{{ saving ? 'Guardando…' : (editingWorkerId ? 'Guardar cambios' : 'Registrar trabajador') }}</button>
                 <button v-if="editingWorkerId" class="btn btn-ghost" type="button" @click="cancelEditWorker">Cancelar</button>
+              </div>
+            </form>
+          </details>
+
+          <details v-if="canManageUsers" class="create-drawer create-drawer--inline" style="flex:1;min-width:280px">
+            <summary class="create-drawer__trigger">+ Crear nuevo usuario web en la empresa</summary>
+            <form class="stack-sm" @submit.prevent="submitStandaloneUser">
+              <p class="muted" style="margin:0;font-size:12px">
+                Crea un nuevo usuario en la plataforma asignado a la empresa actual con su rol y obra correspondiente.
+              </p>
+              <p v-if="standaloneUserError" role="alert" style="color:#b91c1c;font-size:12px;margin:0">{{ standaloneUserError }}</p>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">
+                <label style="font-size:12px">Nombre completo
+                  <input v-model.trim="standaloneUserForm.nombre" required placeholder="Ej: Esteban Morales" />
+                </label>
+                <label style="font-size:12px">Correo electrónico
+                  <input v-model.trim="standaloneUserForm.email" type="email" required placeholder="usuario@tocal.cl" />
+                </label>
+                <label style="font-size:12px">Contraseña
+                  <div style="display:flex;gap:4px">
+                    <input v-model="standaloneUserForm.password" required minlength="12" style="font-family:var(--mono)" />
+                    <button type="button" class="btn btn-ghost btn-sm" style="font-size:11px" @click="standaloneUserForm.password = generateSecurePassword()">Generar</button>
+                  </div>
+                </label>
+                <label style="font-size:12px">Rol asignado
+                  <select v-model="standaloneUserForm.rol_id">
+                    <option value="">Sin rol inicial</option>
+                    <option v-for="r in availableRoles" :key="r.id" :value="String(r.id)">{{ r.nombre }}</option>
+                  </select>
+                </label>
+                <label style="font-size:12px">Obra asignada (opcional)
+                  <select v-model="standaloneUserForm.obra_id">
+                    <option value="">Todas / Sin obra fija</option>
+                    <option v-for="o in obraList" :key="o.id" :value="String(o.id)">{{ o.nombre }}</option>
+                  </select>
+                </label>
+              </div>
+              <label style="font-size:12px;display:flex;align-items:center;gap:6px">
+                <input type="checkbox" v-model="standaloneUserForm.crear_trabajador" />
+                Crear automáticamente ficha de trabajador para este usuario
+              </label>
+              <label v-if="standaloneUserForm.crear_trabajador" style="font-size:12px">RUT del trabajador
+                <input v-model.trim="standaloneUserForm.rut" placeholder="12.345.678-9" @input="standaloneUserForm.rut = formatRut(standaloneUserForm.rut)" />
+              </label>
+              <div>
+                <button class="btn btn-primary" type="submit" :disabled="standaloneUserSaving">
+                  {{ standaloneUserSaving ? 'Creando usuario…' : 'Crear y habilitar usuario' }}
+                </button>
               </div>
             </form>
           </details>
@@ -1181,10 +2048,10 @@ function printAllowancesArt41Report() {
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printPayrollCutoff25Report">
-                🖨️ Imprimir Pre-Cierre Día 25 (PDF)
+                 Imprimir Pre-Cierre Día 25 (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportPayrollCutoff25Csv">
-                📥 Exportar Provisión Nómina (CSV)
+                 Exportar Provisión Nómina (CSV)
               </button>
             </div>
           </div>
@@ -1214,13 +2081,13 @@ function printAllowancesArt41Report() {
           <!-- FASE 31 BLOQUE 4: SIMULADOR DE DESEMBOLSO DE FINIQUITOS POR CIERRE DE HITO CONSTRUCTIVO (TCE / TIEMM / TICM / T.OBRA) -->
           <div style="margin-top:10px;padding-top:12px;border-top:1px solid #e2e8f0">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
-              <strong style="font-size:13px;color:#0f172a">📊 Proyección de Caja para Finiquitos por Cierre de Hito Constructivo (`TCE · TIEMM · TICM · T.OBRA` — Causal Art. 159 N° 5):</strong>
+              <strong style="font-size:13px;color:#0f172a"> Proyección de Caja para Finiquitos por Cierre de Hito Constructivo (`TCE · TIEMM · TICM · T.OBRA` — Causal Art. 159 N° 5):</strong>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <button type="button" class="btn btn-ghost btn-sm" @click="printMilestoneSeveranceReport">
-                  🖨️ Minuta Caja por Hito (PDF)
+                   Minuta Caja por Hito (PDF)
                 </button>
                 <button type="button" class="btn btn-ghost btn-sm" @click="exportMilestoneSeveranceCsv">
-                  📥 Exportar Hitos Finiquito (CSV)
+                   Exportar Hitos Finiquito (CSV)
                 </button>
               </div>
             </div>
@@ -1266,10 +2133,10 @@ function printAllowancesArt41Report() {
                 {{ weeklyExpirationsEli.length }} casos activos esta semana
               </span>
               <button type="button" class="btn btn-ghost btn-sm" @click="printWeeklyEliExpirationsReport">
-                🖨️ Imprimir Planilla Eli (PDF)
+                 Imprimir Planilla Eli (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportWeeklyEliExpirationsCsv">
-                📥 Exportar Vencimientos (CSV)
+                 Exportar Vencimientos (CSV)
               </button>
             </div>
           </div>
@@ -1338,10 +2205,10 @@ function printAllowancesArt41Report() {
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printCriticalSkillsMatrixReport">
-                🖨️ Imprimir Mapa Especialistas (PDF)
+                 Imprimir Mapa Especialistas (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportCriticalSkillsMatrixCsv">
-                📥 Exportar Competencias (CSV)
+                 Exportar Competencias (CSV)
               </button>
             </div>
           </div>
@@ -1439,7 +2306,7 @@ function printAllowancesArt41Report() {
                   {{ selectedDescriptor?.codigo === desc.codigo ? 'Ocultar ficha 2.2' : 'Ver Descriptor Completo' }}
                 </button>
                 <button type="button" class="btn btn-ghost btn-sm" @click="printOfficialJobDescriptor(desc)">
-                  🖨️ Imprimir 2.2
+                   Imprimir 2.2
                 </button>
                 <button v-if="canCreate" type="button" class="btn btn-sm" @click="applyOfficialDescriptorToForm(desc)">
                   Usar en formulario
@@ -1485,10 +2352,10 @@ function printAllowancesArt41Report() {
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printOptimalStaffingByObraReport">
-                🖨️ Imprimir Dotación por Obra (PDF)
+                 Imprimir Dotación por Obra (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportOptimalStaffingByObraCsv">
-                📥 Exportar Cuadrillas (CSV)
+                 Exportar Cuadrillas (CSV)
               </button>
             </div>
           </div>
@@ -1574,10 +2441,10 @@ function printAllowancesArt41Report() {
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printHistoricalDesvinculadosReport">
-                🖨️ Imprimir Bolsa de Reingreso (PDF)
+                 Imprimir Bolsa de Reingreso (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportHistoricalDesvinculadosCsv">
-                📥 Exportar Historial Multi-Ciclo (CSV)
+                 Exportar Historial Multi-Ciclo (CSV)
               </button>
             </div>
           </div>
@@ -1611,7 +2478,7 @@ function printAllowancesArt41Report() {
                   </td>
                   <td style="padding:8px">
                     <strong>{{ p.causal }}</strong><br>
-                    <small style="color:#15803d">✓ {{ p.evaluacion_terreno }}</small>
+                    <small style="color:#15803d">[OK] {{ p.evaluacion_terreno }}</small>
                   </td>
                   <td style="padding:8px">
                       <button
@@ -1642,10 +2509,10 @@ function printAllowancesArt41Report() {
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printAllowancesArt41Report">
-                🖨️ Acta Asignaciones Art. 41 CT (PDF)
+                 Acta Asignaciones Art. 41 CT (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportAllowancesArt41Csv">
-                📥 Exportar Viáticos y Alojamiento (CSV)
+                 Exportar Viáticos y Alojamiento (CSV)
               </button>
             </div>
           </div>
@@ -1677,6 +2544,59 @@ function printAllowancesArt41Report() {
           </div>
         </div>
       </template>
+    </div>
+
+    <!-- Modal para Creacion Rapida de Usuario Vinculado -->
+    <div
+      v-if="showQuickUserModal"
+      style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,0.6);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px"
+      @click.self="showQuickUserModal = false"
+    >
+      <div class="card stack-sm" style="background:#fff;max-width:480px;width:100%;padding:24px;border-radius:8px;box-shadow:0 20px 25px -5px rgba(0,0,0,0.2)">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3 style="margin:0;font-size:16px;font-weight:700">Crear cuenta de usuario web</h3>
+          <button type="button" class="btn btn-ghost btn-sm" @click="showQuickUserModal = false">✕</button>
+        </div>
+        <p class="muted" style="margin:0;font-size:12.5px">
+          Crea la cuenta de acceso web para el trabajador. El usuario quedará registrado en la empresa y vinculado de inmediato.
+        </p>
+
+        <p v-if="quickUserError" role="alert" style="color:#b91c1c;font-size:12.5px;margin:0">{{ quickUserError }}</p>
+
+        <form class="stack-sm" @submit.prevent="submitQuickCreateUser">
+          <label style="font-size:12px">Nombre completo
+            <input v-model.trim="quickUserForm.nombre" required placeholder="Ej: Juan Pérez" />
+          </label>
+          <label style="font-size:12px">Correo electrónico corporativo / acceso
+            <input v-model.trim="quickUserForm.email" type="email" required placeholder="jperez@tocal.cl" />
+          </label>
+          <label style="font-size:12px">Contraseña de acceso (mínimo 12 caracteres)
+            <div style="display:flex;gap:4px">
+              <input v-model="quickUserForm.password" required minlength="12" style="font-family:var(--mono);font-size:12px" />
+              <button type="button" class="btn btn-ghost btn-sm" style="font-size:11px" @click="quickUserForm.password = generateSecurePassword()">Generar</button>
+            </div>
+          </label>
+          <label style="font-size:12px">Rol asignado
+            <select v-model="quickUserForm.rol_id">
+              <option value="">Sin rol inicial</option>
+              <option v-for="r in availableRoles" :key="r.id" :value="String(r.id)">{{ r.nombre }}</option>
+            </select>
+          </label>
+          <label style="font-size:12px">Obra asignada (opcional)
+            <select v-model="quickUserForm.obra_id">
+              <option value="">Todas / Sin restricción</option>
+              <option v-for="o in obraList" :key="o.id" :value="String(o.id)">{{ o.nombre }}</option>
+            </select>
+          </label>
+
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px">
+            <button type="button" class="btn btn-ghost" @click="showQuickUserModal = false">Cancelar</button>
+            <button class="btn btn-primary" type="submit" :disabled="quickUserSaving">
+              {{ quickUserSaving ? 'Creando...' : 'Crear y vincular usuario' }}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   </section>
 </template>

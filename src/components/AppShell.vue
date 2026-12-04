@@ -35,6 +35,7 @@ import {
   FileCheck2,
   Briefcase,
   Info,
+  Sparkles,
 } from 'lucide-vue-next';
 
 import {
@@ -150,7 +151,9 @@ async function markQuickAlertRead(alerta) {
   }
 }
 
-watch(() => [state.activeCompanyId, state.user, route.path], () => {
+let alertsIntervalId = null;
+
+watch(() => [state.activeCompanyId, state.user], () => {
   refreshAlertsBadge();
 }, { immediate: true });
 
@@ -248,6 +251,10 @@ const matches = computed(() => {
     {
       name: 'Panel general',
       url: '/',
+    },
+    {
+      name: 'Copiloto IA · Consultas operacionales, obras y normativa DS 44',
+      url: '/ia',
     },
   ];
 
@@ -472,6 +479,7 @@ onMounted(() => {
     window.addEventListener(evt, registerUserActivity, { passive: true })
   );
   inactivityIntervalId = window.setInterval(tickInactivityTimer, 1000);
+  alertsIntervalId = window.setInterval(refreshAlertsBadge, 90000);
 });
 
 onBeforeUnmount(() => {
@@ -482,6 +490,10 @@ onBeforeUnmount(() => {
   if (inactivityIntervalId) {
     window.clearInterval(inactivityIntervalId);
     inactivityIntervalId = null;
+  }
+  if (alertsIntervalId) {
+    window.clearInterval(alertsIntervalId);
+    alertsIntervalId = null;
   }
 });
 </script>
@@ -538,6 +550,20 @@ onBeforeUnmount(() => {
             <Home :size="18" />
             <span class="side-link__text">
               Panel general
+            </span>
+          </RouterLink>
+
+          <RouterLink
+            to="/ia"
+            class="side-link"
+            :class="{ 'is-active': route.path === '/ia' }"
+          >
+            <Sparkles :size="18" style="color:#f59e0b" />
+            <span class="side-link__text">
+              Copiloto IA
+            </span>
+            <span style="margin-left:auto;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:rgba(245,158,11,0.15);color:#d97706;border:1px solid rgba(245,158,11,0.3)">
+              Beta
             </span>
           </RouterLink>
 
@@ -832,6 +858,17 @@ onBeforeUnmount(() => {
               Ctrl + K
             </kbd>
           </button>
+
+          <!-- ACCESO DIRECTO COPILOTO IA -->
+          <RouterLink
+            to="/ia"
+            class="topbar-icon-btn"
+            title="Copiloto IA TOCAL"
+            aria-label="Copiloto IA TOCAL"
+            style="color:#d97706"
+          >
+            <Sparkles :size="17" />
+          </RouterLink>
 
           <!-- ALERTAS DE VENCIMIENTO (BANDEJA DESPLEGABLE) -->
           <div v-if="canViewSettings" class="profile-menu-wrap">

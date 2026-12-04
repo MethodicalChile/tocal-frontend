@@ -170,6 +170,7 @@ export const documentsApi = {
   // Bloques 1, 2 y 3: Ciclo Laboral / Finiquitos, Accidentes / Simulador DS 67 y Matriz MPS / Subcontratos F30
   workerLaborCycle: (empresaId, trabajadorId, params = {}) => {
     const qs = new URLSearchParams();
+    if (params.contrato_id) qs.set('contrato_id', params.contrato_id);
     if (params.causal) qs.set('causal', params.causal);
     if (params.fecha_termino) qs.set('fecha_termino', params.fecha_termino);
     if (params.dias_vacaciones_tomados !== undefined) qs.set('dias_vacaciones_tomados', String(params.dias_vacaciones_tomados));
@@ -178,6 +179,19 @@ export const documentsApi = {
   },
   saveWorkerLaborCycle: (empresaId, trabajadorId, data = {}) =>
     api.post(`${root(empresaId)}/trabajadores/${worker(trabajadorId)}/ciclo-laboral/`, data),
+  workerArt159Risk: (empresaId, trabajadorId) =>
+    api.get(`${root(empresaId)}/trabajadores/${worker(trabajadorId)}/riesgo-art159/`),
+  weeklyExpirations: (empresaId, params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.obra_id) qs.set('obra_id', String(params.obra_id));
+    if (params.dias) qs.set('dias', String(params.dias));
+    const query = qs.toString();
+    return api.get(`${root(empresaId)}/vencimientos-semanales/${query ? `?${query}` : ''}`);
+  },
+  laborKpis: (empresaId, obraId = null) =>
+    api.get(`${root(empresaId)}/kpis-laborales/${obraId ? `?obra_id=${encodeURIComponent(obraId)}` : ''}`),
+  clientAccreditation: (empresaId, obraId = null) =>
+    api.get(`${root(empresaId)}/acreditacion-mandantes/${obraId ? `?obra_id=${encodeURIComponent(obraId)}` : ''}`),
   accidentsDs67: (empresaId, params = {}) => {
     const qs = new URLSearchParams();
     if (params.promedio_trabajadores) qs.set('promedio_trabajadores', String(params.promedio_trabajadores));
