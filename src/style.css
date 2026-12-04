@@ -338,7 +338,11 @@ a {
 ============================================================================ */
 .page {
   max-width: 1480px;
-  padding: 0 24px 36px !important;
+  padding: 20px 24px 36px !important;
+}
+
+.page:has(.exec-hero:first-child) {
+  padding-top: 0 !important;
 }
 
 .dashboard-exec {
@@ -1247,20 +1251,76 @@ section.stack,
   }
 }
 
+@media (max-width: 900px) {
+  .split-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .shell.is-mobile-open .sidebar {
+    visibility: visible !important;
+    box-shadow: var(--shadow-dialog, 0 10px 25px rgba(0, 0, 0, 0.25)) !important;
+    transform: none !important;
+    transition: transform var(--dur, 0.2s) var(--ease-out, ease-out) !important;
+  }
+}
+
 @media (max-width: 780px) {
   .page {
-    padding: 0 14px 36px !important;
+    padding: 16px 14px 36px !important;
+  }
+  .page:has(.exec-hero:first-child) {
+    padding-top: 0 !important;
   }
   .exec-hero {
     margin: 0 -14px;
     padding: 18px 14px;
   }
   .topbar {
-    flex-wrap: wrap;
     padding: 8px 12px !important;
+    gap: 8px !important;
+  }
+  .topbar__end {
+    gap: 6px !important;
+  }
+  .company-picker {
+    max-width: 155px !important;
+  }
+  .company-picker__select {
+    font-size: 11.5px !important;
+    padding: 4px 20px 4px 6px !important;
   }
   .search-trigger {
     min-width: auto !important;
+    padding: 6px 8px !important;
+  }
+  .search-trigger__text,
+  .search-trigger .kbd {
+    display: none !important;
+  }
+}
+
+@media (max-width: 580px) {
+  .stat-grid,
+  .stat-grid.cols-3,
+  .stat-grid.cols-4,
+  .stat-grid.cols-5,
+  .stat-grid.cols-6 {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)) !important;
+    gap: 8px !important;
+  }
+  dl.facts,
+  .facts.facts--grid,
+  .facts-grid {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+  .page {
+    padding: 12px 10px 28px !important;
+  }
+  .card .card__body {
+    padding: 14px 16px !important;
+  }
+  .card h2 {
+    font-size: 1rem !important;
   }
 }
 
@@ -1295,6 +1355,13 @@ section.stack,
 /* ============================================================================
    TIPOGRAFÍA DE SECCIÓN Y CABECERAS
 ============================================================================ */
+section.stack > header,
+.authorization-admin__header,
+.page-heading {
+  margin-top: 4px;
+  margin-bottom: 16px;
+}
+
 section.stack > header h1,
 .authorization-admin__header h1,
 .page-title,
@@ -1587,6 +1654,24 @@ table tbody tr:hover td {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 
+code,
+.badge,
+.pill,
+.kbd,
+.tag {
+  white-space: nowrap !important;
+  word-break: keep-all !important;
+  display: inline-block !important;
+}
+
+.tbl-wrap,
+.table-responsive,
+.card > div:has(> table) {
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  max-width: 100% !important;
+}
+
 code {
   font-family: var(--font-mono);
   font-size: 0.8em;
@@ -1595,29 +1680,78 @@ code {
   background: #f1f5f9;
   color: #334155;
   border: 1px solid #e2e8f0;
+  white-space: nowrap;
+  display: inline-block;
 }
 
-dl.facts div {
-  background: #f8fafc;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid #e2e8f0;
+/* ============================================================================
+   TARJETAS EJECUTIVAS E ISLAS DE DATOS (DL.FACTS / .FACTS-GRID)
+============================================================================ */
+dl.facts,
+.facts.facts--grid,
+.facts-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)) !important;
+  gap: 12px !important;
+  margin: 0 !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
 }
 
-dl.facts dt {
-  font-size: 0.75rem;
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: #64748b;
-  margin-bottom: 4px;
+dl.facts > div,
+.facts.facts--grid > div,
+.facts-grid > div {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+  background: #f8fafc !important;
+  padding: 12px 14px !important;
+  border-radius: 10px !important;
+  border: 1px solid #e2e8f0 !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  gap: 4px !important;
 }
 
-dl.facts dd {
-  margin: 0;
-  font-size: 0.95rem;
-  font-weight: 650;
-  color: #0f172a;
+dl.facts > div:first-child,
+dl.facts > div:last-child {
+  padding-top: 12px !important;
+  padding-bottom: 12px !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+dl.facts dt,
+.facts.facts--grid dt,
+.facts-grid dt {
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+  color: #64748b !important;
+  margin: 0 !important;
+  line-height: 1.25 !important;
+  text-align: left !important;
+  word-break: break-word !important;
+  white-space: normal !important;
+  width: 100% !important;
+}
+
+dl.facts dd,
+.facts.facts--grid dd,
+.facts-grid dd {
+  margin: 0 !important;
+  font-size: 0.95rem !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+  line-height: 1.35 !important;
+  text-align: left !important;
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+  white-space: normal !important;
+  font-variant-numeric: tabular-nums !important;
+  width: 100% !important;
 }
 
 /* ============================================================================
@@ -1754,7 +1888,7 @@ details.create-drawer > summary.create-drawer__trigger::before {
 }
 
 details.create-drawer > summary.create-drawer__trigger::after {
-  content: "▾";
+  content: "\25BE";
   font-size: 0.8rem;
   opacity: 0.8;
   margin-left: 4px;
@@ -1787,7 +1921,7 @@ details.create-drawer[open] > summary.create-drawer__trigger::before {
 }
 
 details.create-drawer[open] > summary.create-drawer__trigger::after {
-  content: "Ocultar ▴";
+  content: "Ocultar \25B4";
   font-size: 0.76rem;
   font-weight: 600;
   color: #64748b;

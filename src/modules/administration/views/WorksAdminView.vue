@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { state, can, refreshSession } from '../../../lib/state';
@@ -61,7 +62,7 @@ const form = ref(emptyForm());
 const PLANTILLAS_TIPOLOGIA_TOCAL = [
   {
     key: 'eds_copec_aramco',
-    badge: '⛽ EDS Combustibles',
+    badge: 'EDS Combustibles',
     titulo: 'Estación de Servicio (COPEC / Aramco)',
     descripcion: 'Obras civiles, estanques subterráneos, piping, canopy metálico, tienda y accesos viales (Estándar S11 / MPS).',
     preset: {
@@ -77,7 +78,7 @@ const PLANTILLAS_TIPOLOGIA_TOCAL = [
   },
   {
     key: 'strip_center',
-    badge: '🏬 Comercial / Retail',
+    badge: 'Comercial / Retail',
     titulo: 'Strip Center / Locales Comerciales',
     descripcion: 'Fundaciones, estructura metálica, albañilería, pavimento exterior, aguas lluvias y habilitación de locales.',
     preset: {
@@ -92,7 +93,7 @@ const PLANTILLAS_TIPOLOGIA_TOCAL = [
   },
   {
     key: 'industrial_bodega',
-    badge: '🏭 Nave Industrial',
+    badge: 'Nave Industrial',
     titulo: 'Planta Industrial / Bodega Logística',
     descripcion: 'Movimiento de tierras, radier industrial de alta resistencia, montaje estructural y urbanización interior.',
     preset: {
@@ -105,7 +106,7 @@ const PLANTILLAS_TIPOLOGIA_TOCAL = [
   },
   {
     key: 'vialidad_accesos',
-    badge: '🛣️ Vialidad / MOP',
+    badge: 'Vialidad / MOP',
     titulo: 'Accesos Viales, Pavimentación y Aguas Lluvias',
     descripcion: 'Empalmes viales, señalética, demarcación, drenajes, cámaras interceptoras y atraviesos.',
     preset: {
@@ -191,7 +192,7 @@ function printObrasPortfolioReport() {
     <td style="text-align:right"><strong>${Number(o.monto_contractual_uf || 0).toLocaleString('es-CL')} UF</strong><br><small>Ant.: ${Number(o.anticipo_uf || 0).toLocaleString('es-CL')} UF</small></td>
     <td><strong>${o.activa ? 'Activa' : 'Cerrada'}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Catálogo Maestro de Obras y Cartera de Proyectos — Constructora Tocal Ltda.</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -215,10 +216,9 @@ function printObrasPortfolioReport() {
     <div><strong>Gerencia de Operaciones</strong><br>Mario Poblete Álvarez</div>
     <div><strong>Gerencia General / Representante Legal</strong><br>Don Julio Robert Maturana</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const MARGENES_OBJETIVO_OBRAS = computed(() => {
@@ -275,7 +275,7 @@ function printMarginsMatrixReport() {
     <td style="text-align:right">UF ${m.gastosGeneralesUf.toLocaleString('es-CL')}</td>
     <td style="text-align:right"><strong>UF ${m.utilidadObjetivoUf.toLocaleString('es-CL')} (${m.margenPct})</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Matriz de Rentabilidad y Margen Objetivo por Obra (Ondac) — TOCAL</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -299,16 +299,15 @@ function printMarginsMatrixReport() {
     <div><strong>Subgerencia Administración y Finanzas</strong><br>Control Presupuestario Ondac</div>
     <div><strong>Directorio / Gerencia General</strong><br>Don Julio Robert Maturana</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const HOMOLOGACION_PROVEEDORES_CRITICOS = [
-  { codigo: 'PROV-01', razon_social: 'Hormigones Transex / Polpaico / Melón S.A.', especialidad_insumo: 'Hormigón Premezclado G25 / G30 y Pavimento HCV con Certificado de Dosificación', calificacion_calidad_40: '39 / 40', cumplimiento_plazo_30: '29 / 30', acreditacion_s11_f30_20: '20 / 20', credito_comercial_10: '10 / 10 (Pago 30–45d)', puntaje_total: '98 / 100 · Homologado A+ ✓' },
-  { codigo: 'PROV-02', razon_social: 'Ingeniería y Montajes Combustibles SEC Ltda.', especialidad_insumo: 'Instalación Piping UPP, Soldadura API/ASME, Pruebas 50 PSI y Certificación TC8', calificacion_calidad_40: '38 / 40', cumplimiento_plazo_30: '28 / 30', acreditacion_s11_f30_20: '20 / 20 (F30-1 al día)', credito_comercial_10: '9 / 10 (EDP c/Ret. 5%)', puntaje_total: '95 / 100 · Homologado A+ ✓' },
-  { codigo: 'PROV-03', razon_social: 'Estructuras Metálicas y Revestimientos ACM Sur SpA', especialidad_insumo: 'Fabricación y Montaje Marquesina Canopy, Alucobond e Imagen Corporativa EDS', calificacion_calidad_40: '37 / 40', cumplimiento_plazo_30: '27 / 30', acreditacion_s11_f30_20: '20 / 20 (F30-1 al día)', credito_comercial_10: '9 / 10 (EDP c/Ret. 5%)', puntaje_total: '93 / 100 · Homologado A ✓' },
+  { codigo: 'PROV-01', razon_social: 'Hormigones Transex / Polpaico / Melón S.A.', especialidad_insumo: 'Hormigón Premezclado G25 / G30 y Pavimento HCV con Certificado de Dosificación', calificacion_calidad_40: '39 / 40', cumplimiento_plazo_30: '29 / 30', acreditacion_s11_f30_20: '20 / 20', credito_comercial_10: '10 / 10 (Pago 30–45d)', puntaje_total: '98 / 100 · Homologado A+ (Aprobado)' },
+  { codigo: 'PROV-02', razon_social: 'Ingeniería y Montajes Combustibles SEC Ltda.', especialidad_insumo: 'Instalación Piping UPP, Soldadura API/ASME, Pruebas 50 PSI y Certificación TC8', calificacion_calidad_40: '38 / 40', cumplimiento_plazo_30: '28 / 30', acreditacion_s11_f30_20: '20 / 20 (F30-1 al día)', credito_comercial_10: '9 / 10 (EDP c/Ret. 5%)', puntaje_total: '95 / 100 · Homologado A+ (Aprobado)' },
+  { codigo: 'PROV-03', razon_social: 'Estructuras Metálicas y Revestimientos ACM Sur SpA', especialidad_insumo: 'Fabricación y Montaje Marquesina Canopy, Alucobond e Imagen Corporativa EDS', calificacion_calidad_40: '37 / 40', cumplimiento_plazo_30: '27 / 30', acreditacion_s11_f30_20: '20 / 20 (F30-1 al día)', credito_comercial_10: '9 / 10 (EDP c/Ret. 5%)', puntaje_total: '93 / 100 · Homologado A (Aprobado)' },
 ];
 
 function exportSupplierHomologationCsv() {
@@ -346,7 +345,7 @@ function printSupplierHomologationReport() {
     <td style="text-align:center">${p.acreditacion_s11_f30_20}</td>
     <td><strong>${p.puntaje_total}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Registro Oficial de Evaluación y Homologación de Proveedores y Subcontratistas — TOCAL</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -370,10 +369,9 @@ function printSupplierHomologationReport() {
     <div><strong>Encargado de Calidad / PDR</strong><br>Validación Técnica y S11</div>
     <div><strong>Gerencia de Operaciones TOCAL</strong><br>Mario Poblete Álvarez</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function slugifyObraId(nombre) {
@@ -407,13 +405,24 @@ function onSelectMandantePreset() {
 
 async function load() {
   error.value = '';
+  if (!state.activeCompanyId && state.companies?.length) {
+    state.activeCompanyId = state.companies[0].id;
+  }
   if (!state.activeCompanyId) {
-    obras.value = [];
+    if (state.obras?.length) {
+      obras.value = [...state.obras];
+    }
     return;
   }
   try {
     const res = await worksApi.list();
-    obras.value = res.results || [];
+    if (res.results && res.results.length > 0) {
+      obras.value = res.results;
+    } else if (state.obras?.length) {
+      obras.value = [...state.obras];
+    } else {
+      obras.value = [];
+    }
     if (res.catalogos) {
       catalogos.value = {
         mandantes: res.catalogos.mandantes || [],
@@ -423,7 +432,11 @@ async function load() {
       };
     }
   } catch (e) {
-    error.value = e.message;
+    if (state.obras?.length) {
+      obras.value = [...state.obras];
+    } else {
+      error.value = e.message;
+    }
   }
 }
 
@@ -511,12 +524,12 @@ async function toggleActive(obra) {
 
 onMounted(load);
 watch(
-  () => state.activeCompanyId,
+  () => [state.activeCompanyId, state.obras],
   () => {
-    obras.value = [];
     cancelEdit();
-    if (state.activeCompanyId) load();
-  }
+    load();
+  },
+  { immediate: true }
 );
 </script>
 
@@ -531,23 +544,23 @@ watch(
     <p v-if="success" role="status" class="notice">{{ success }}</p>
 
     <!-- RESUMEN EJECUTIVO DE CARTERA DE OBRAS -->
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px">
-      <div class="card" style="padding:14px 16px;border-left:4px solid #0f172a">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%, 210px),1fr));gap:12px">
+      <div class="card" style="padding:14px 16px;border:1px solid var(--border, #e2e8f0)">
         <small class="muted" style="font-size:0.74rem;text-transform:uppercase;font-weight:700">Total Cartera TOCAL</small>
         <div style="font-size:1.35rem;font-weight:800;color:#0f172a;margin:2px 0">{{ carteraSummary.total }} obras</div>
         <small class="muted" style="font-size:0.75rem">{{ carteraSummary.activas }} en ejecución · {{ carteraSummary.inactivas }} cerradas</small>
       </div>
-      <div class="card" style="padding:14px 16px;border-left:4px solid #16a34a">
+      <div class="card" style="padding:14px 16px;border:1px solid var(--border, #e2e8f0)">
         <small class="muted" style="font-size:0.74rem;text-transform:uppercase;font-weight:700">Volumen Contratado</small>
         <div style="font-size:1.35rem;font-weight:800;color:#166534;margin:2px 0">{{ carteraSummary.totalUf.toLocaleString('es-CL') }} UF</div>
         <small class="muted" style="font-size:0.75rem">Anticipos pactados: {{ carteraSummary.totalAnticipoUf.toLocaleString('es-CL') }} UF</small>
       </div>
-      <div class="card" style="padding:14px 16px;border-left:4px solid #2563eb">
+      <div class="card" style="padding:14px 16px;border:1px solid var(--border, #e2e8f0)">
         <small class="muted" style="font-size:0.74rem;text-transform:uppercase;font-weight:700">Mutualidad &amp; Estándar PDR</small>
         <div style="font-size:1.05rem;font-weight:800;color:#1e40af;margin:4px 0">ACHS Multi-Agencia</div>
         <small class="muted" style="font-size:0.75rem">Casa Matriz Linares · Sucursal Stgo · Agencias Obra</small>
       </div>
-      <div class="card" style="padding:14px 16px;border-left:4px solid #d97706">
+      <div class="card" style="padding:14px 16px;border:1px solid var(--border, #e2e8f0)">
         <small class="muted" style="font-size:0.74rem;text-transform:uppercase;font-weight:700">Estándar Contractual</small>
         <div style="font-size:1.05rem;font-weight:800;color:#b45309;margin:4px 0">Retención 5% · S11 / MPS</div>
         <small class="muted" style="font-size:0.75rem">ITO Externo ref.: MARTHEL / Mandante</small>
@@ -560,7 +573,7 @@ watch(
         <!-- Plantillas rápidas por tipología constructiva TOCAL -->
         <div v-if="!editingId" style="padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-            <strong style="font-size:0.82rem;color:#0f172a">🏗️ Plantillas Rápidas por Tipología Constructiva TOCAL (Preconfiguración 1 clic)</strong>
+            <strong style="font-size:0.82rem;color:#0f172a">Plantillas Rápidas por Tipología Constructiva TOCAL (Preconfiguración 1 clic)</strong>
             <small class="muted" style="font-size:0.74rem">Preconfigura Especialidad, Mutualidad ACHS, PDR y parámetros base</small>
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">
@@ -624,7 +637,7 @@ watch(
             RUT
             <input v-model.trim="form.rut" required maxlength="14" placeholder="Ej: 76.123.456-7" @input="form.rut = formatRut(form.rut)" />
             <small v-if="form.rut" :style="{ color: isValidRut(form.rut) ? '#166534' : '#b91c1c', display: 'block', marginTop: '2px' }">
-              {{ isValidRut(form.rut) ? '✓ RUT válido (Módulo 11)' : '✕ Dígito verificador inválido' }}
+              {{ isValidRut(form.rut) ? 'RUT válido (Módulo 11)' : 'Dígito verificador inválido' }}
             </small>
           </label>
 
@@ -693,7 +706,7 @@ watch(
     </details>
 
     <!-- FASE 33 BLOQUE 4: MATRIZ DE RENTABILIDAD Y MARGEN OBJETIVO ONDAC POR OBRA -->
-    <div v-if="MARGENES_OBJETIVO_OBRAS.length" class="card stack-sm" style="padding:22px;border-left:4px solid #16a34a">
+    <div v-if="MARGENES_OBJETIVO_OBRAS.length" class="card stack-sm" style="padding:22px;border:1px solid var(--border, #e2e8f0)">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px">
         <div>
           <div class="eyebrow">CONTROL DE RENTABILIDAD Y PRESUPUESTO OBJETIVO ONDAC · GERENCIA DE PROYECTOS</div>
@@ -701,10 +714,10 @@ watch(
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-ghost btn-sm" type="button" @click="printMarginsMatrixReport">
-            🖨️ Imprimir Matriz Márgenes (PDF)
+            Ver Matriz Márgenes (PDF)
           </button>
           <button class="btn btn-ghost btn-sm" type="button" @click="exportMarginsMatrixCsv">
-            📥 Exportar Márgenes (CSV)
+            Exportar Márgenes (CSV)
           </button>
         </div>
       </div>
@@ -737,10 +750,10 @@ watch(
         <h2 style="margin:0">Obras registradas ({{ obras.length }})</h2>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button v-if="obras.length" class="btn btn-ghost btn-sm" type="button" @click="printObrasPortfolioReport">
-            🖨️ Imprimir Cartera de Obras (PDF)
+            Ver Cartera de Obras (PDF)
           </button>
           <button v-if="obras.length" class="btn btn-ghost btn-sm" type="button" @click="exportObrasPortfolioCsv">
-            📥 Exportar Obras (CSV)
+            Exportar Obras (CSV)
           </button>
           <button class="btn btn-ghost btn-sm" type="button" @click="load">Actualizar</button>
         </div>
@@ -800,7 +813,7 @@ watch(
     </div>
 
     <!-- FASE 40 BLOQUE 3: MATRIZ DE EVALUACIÓN Y HOMOLOGACIÓN DE PROVEEDORES Y SUBCONTRATISTAS CRÍTICOS (ENCARGADO DE ADQUISICIONES.doc) -->
-    <div class="card stack-sm" style="padding:22px;border-left:4px solid #0284c7">
+    <div class="card stack-sm" style="padding:22px;border:1px solid var(--border, #e2e8f0)">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px">
         <div>
           <div class="eyebrow"> ABASTECIMIENTO ESTRATÉGICO · `ENCARGADO DE ADQUISICIONES.doc` · `iConstruye / Ondac`</div>
@@ -811,10 +824,10 @@ watch(
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-ghost btn-sm" type="button" @click="printSupplierHomologationReport">
-            🖨️ Certificado Homologación (PDF)
+            Certificado Homologación (PDF)
           </button>
           <button class="btn btn-ghost btn-sm" type="button" @click="exportSupplierHomologationCsv">
-            📥 Exportar Proveedores (CSV)
+            Exportar Proveedores (CSV)
           </button>
         </div>
       </div>
@@ -833,7 +846,7 @@ watch(
           </thead>
           <tbody>
             <tr v-for="pr in HOMOLOGACION_PROVEEDORES_CRITICOS" :key="pr.codigo" style="border-top:1px solid #e2e8f0">
-              <td style="padding:8px"><code>{{ pr.codigo }}</code></td>
+              <td style="padding:8px;white-space:nowrap;min-width:85px"><code>{{ pr.codigo }}</code></td>
               <td style="padding:8px"><strong>{{ pr.razon_social }}</strong></td>
               <td style="padding:8px">{{ pr.especialidad_insumo }}</td>
               <td style="padding:8px;text-align:center">{{ pr.calificacion_calidad_40 }}</td>

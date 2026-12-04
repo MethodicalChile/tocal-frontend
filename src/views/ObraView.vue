@@ -1,5 +1,6 @@
 
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import {
   ref,
   computed,
@@ -326,7 +327,7 @@ function printSacosPlataReport() {
     <td style="text-align:right">${s.porcentaje_consumo}%</td>
     <td>${s.estado}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Control de Sacos de Plata y Bolsa HH — ${data.value?.obra?.nombre || obraId.value}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -353,10 +354,9 @@ function printSacosPlataReport() {
     <div><strong>Subgerencia Técnica / Adquisiciones</strong><br>Control Ondac e iConstruye</div>
     <div><strong>Gerencia de Proyectos TOCAL</strong><br>Gonzalo Castillo · Revisión de Márgenes</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function exportObraRosterForItoCsv() {
@@ -385,10 +385,10 @@ function exportObraRosterForItoCsv() {
 }
 
 const HANDOVER_DOSSIER_ITEMS = [
-  { codigo: 'HD-01', documento: 'Certificado de Inscripción Eléctrica TE1 SEC + Planos As-Built Eléctricos', responsable: 'Oficina Técnica / EE.CC. Eléctrico', impacto: 'Habilita energización definitiva y recepción ITO', estado: 'Verificado ✓' },
-  { codigo: 'HD-02', documento: 'Declaración TC4 SEC Combustibles + Actas de Pruebas de Hermeticidad de Estanques y Piping', responsable: 'Administrador de Obra / Especialista SEC', impacto: 'Requisito crítico operación Estación de Servicio', estado: 'Verificado ✓' },
-  { codigo: 'HD-03', documento: 'Certificados de Ensayos de Laboratorio (Compactación Proctor/Densidad y Cubos de Hormigón)', responsable: 'Encargado de Calidad / Oficina Técnica', impacto: 'Respaldo técnico carpeta municipal y mandante', estado: 'Verificado ✓' },
-  { codigo: 'HD-04', documento: 'Certificado F30 y F30-1 Histórico Sin Deuda Previsional (TOCAL + Subcontratistas EE.CC.)', responsable: 'RR.HH. Casa Matriz Linares (Iván Gajardo)', impacto: 'Libera retenciones laborales Ley N° 20.123', estado: 'Verificado ✓' },
+  { codigo: 'HD-01', documento: 'Certificado de Inscripción Eléctrica TE1 SEC + Planos As-Built Eléctricos', responsable: 'Oficina Técnica / EE.CC. Eléctrico', impacto: 'Habilita energización definitiva y recepción ITO', estado: 'Verificado (Conforme) ' },
+  { codigo: 'HD-02', documento: 'Declaración TC4 SEC Combustibles + Actas de Pruebas de Hermeticidad de Estanques y Piping', responsable: 'Administrador de Obra / Especialista SEC', impacto: 'Requisito crítico operación Estación de Servicio', estado: 'Verificado (Conforme) ' },
+  { codigo: 'HD-03', documento: 'Certificados de Ensayos de Laboratorio (Compactación Proctor/Densidad y Cubos de Hormigón)', responsable: 'Encargado de Calidad / Oficina Técnica', impacto: 'Respaldo técnico carpeta municipal y mandante', estado: 'Verificado (Conforme) ' },
+  { codigo: 'HD-04', documento: 'Certificado F30 y F30-1 Histórico Sin Deuda Previsional (TOCAL + Subcontratistas EE.CC.)', responsable: 'RR.HH. Casa Matriz Linares (Iván Gajardo)', impacto: 'Libera retenciones laborales Ley N° 20.123', estado: 'Verificado (Conforme) ' },
   { codigo: 'HD-05', documento: 'Acta de Recepción Provisoria Sin Observaciones (Punch List Cero) + Solicitud Devolución Retenciones 5%', responsable: 'Gerencia de Proyectos (Gonzalo Castillo)', impacto: 'Libera el 5% de Fondo de Retención Contractual', estado: 'Listo para Firma ITO' },
 ];
 
@@ -422,7 +422,7 @@ function printHandoverDossierReport() {
     <td>${h.impacto}</td>
     <td><strong>${h.estado}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Acta de Entrega de Carpeta TOP y Liberación de Retenciones 5% — ${data.value?.obra?.nombre || obraId.value}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -446,10 +446,9 @@ function printHandoverDossierReport() {
     <div><strong>Gerente de Proyectos TOCAL</strong><br>Gonzalo Castillo</div>
     <div><strong>Inspección Técnica de Obra (ITO / Mandante)</strong><br>Recepción Conforme y Liberación Retención 5%</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const ORDENES_COMPRA_CRITICAS_ICONSTRUYE = [
@@ -494,7 +493,7 @@ function printPurchaseOrdersIconstruyeReport() {
     <td style="text-align:right"><strong>${oc.ahorro_uf}</strong></td>
     <td>${oc.estado_bodega}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Control de Adquisiciones iConstruye vs. Presupuesto Ondac — ${data.value?.obra?.nombre || obraId.value}</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -518,16 +517,15 @@ function printPurchaseOrdersIconstruyeReport() {
     <div><strong>Bodeguero de Obra</strong><br>Recepción Conforme en Terreno</div>
     <div><strong>Gerencia de Proyectos TOCAL</strong><br>Gonzalo Castillo · Control de Costos</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const TICKETS_POSTVENTA_GARANTIA = [
-  { folio: 'PV-2026-01', sector: 'Playa de Islas / Pavimento HCV', hallazgo_requerimiento: 'Revisión preventiva de sello elastomérico de juntas de dilatación perimetrales a islas de surtidores', responsable: 'Encargado de Post-Venta TOCAL', sla_respuesta: '48 hrs', estado: 'Cerrado con Conformidad ITO ✓' },
-  { folio: 'PV-2026-02', sector: 'Edificio Tienda / Baños Públicos', hallazgo_requerimiento: 'Ajuste de quicio hidráulico puerta acceso principal y regulación de fluxómetros sanitarios', responsable: 'Maestro Terminaciones / Post-Venta', sla_respuesta: '24 hrs', estado: 'Cerrado con Conformidad ITO ✓' },
-  { folio: 'PV-2026-03', sector: 'Accesos Viales y Cámaras ALL', hallazgo_requerimiento: 'Limpieza de decantador cámara interceptora de aguas lluvias y repaso pintura termoplástica', responsable: 'Cuadrilla Post-Venta TOCAL', sla_respuesta: '72 hrs', estado: 'Cerrado con Conformidad ITO ✓' },
+  { folio: 'PV-2026-01', sector: 'Playa de Islas / Pavimento HCV', hallazgo_requerimiento: 'Revisión preventiva de sello elastomérico de juntas de dilatación perimetrales a islas de surtidores', responsable: 'Encargado de Post-Venta TOCAL', sla_respuesta: '48 hrs', estado: 'Cerrado con Conformidad ITO (Conforme) ' },
+  { folio: 'PV-2026-02', sector: 'Edificio Tienda / Baños Públicos', hallazgo_requerimiento: 'Ajuste de quicio hidráulico puerta acceso principal y regulación de fluxómetros sanitarios', responsable: 'Maestro Terminaciones / Post-Venta', sla_respuesta: '24 hrs', estado: 'Cerrado con Conformidad ITO (Conforme) ' },
+  { folio: 'PV-2026-03', sector: 'Accesos Viales y Cámaras ALL', hallazgo_requerimiento: 'Limpieza de decantador cámara interceptora de aguas lluvias y repaso pintura termoplástica', responsable: 'Cuadrilla Post-Venta TOCAL', sla_respuesta: '72 hrs', estado: 'Cerrado con Conformidad ITO (Conforme) ' },
 ];
 
 function exportPostventaTicketsCsv() {
@@ -561,7 +559,7 @@ function printPostventaClearanceActa() {
     <td>${pv.responsable} (${pv.sla_respuesta})</td>
     <td><strong>${pv.estado}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Acta de Cierre de Post-Venta y Resguardo de Garantía — ${data.value?.obra?.nombre || obraId.value}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -585,16 +583,15 @@ function printPostventaClearanceActa() {
     <div><strong>Administrador de Contrato en Obra</strong><br>${data.value?.obra?.adm_contrato || 'Adm. Obra'}</div>
     <div><strong>Representante Mandante / ITO</strong><br>Recepción Conforme sin Observaciones</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const ESTADOS_PAGO_SUBCONTRATOS_OBRA = [
-  { codigo_sc: 'SC-EDP-01', razon_social: 'Ingeniería y Montajes Eléctricos Sur SpA', especialidad: 'Instalaciones Eléctricas SEC TE1 y Tableros', contrato_uf: 1850, cursado_uf: 1480, retencion_5_uf: 74, f30_1_estado: 'F30-1 Vigente ✓', estado_pago: 'EP N°3 Liberado' },
-  { codigo_sc: 'SC-EDP-02', razon_social: 'Maestranza y Montajes Canopy Sur Ltda.', especialidad: 'Fabricación y Montaje Estructura Marquesina + ACM', contrato_uf: 3200, cursado_uf: 2880, retencion_5_uf: 144, f30_1_estado: 'F30-1 Vigente ✓', estado_pago: 'EP N°4 Liberado' },
-  { codigo_sc: 'SC-EDP-03', razon_social: 'Especialidades Combustibles y Piping SpA', especialidad: 'Red Piping Subterráneo, Sumps y Hermeticidad TC4', contrato_uf: 2100, cursado_uf: 1890, retencion_5_uf: 94.5, f30_1_estado: 'F30-1 Vigente ✓', estado_pago: 'EP N°3 Liberado' },
+  { codigo_sc: 'SC-EDP-01', razon_social: 'Ingeniería y Montajes Eléctricos Sur SpA', especialidad: 'Instalaciones Eléctricas SEC TE1 y Tableros', contrato_uf: 1850, cursado_uf: 1480, retencion_5_uf: 74, f30_1_estado: 'F30-1 Vigente (Conforme) ', estado_pago: 'EP N°3 Liberado' },
+  { codigo_sc: 'SC-EDP-02', razon_social: 'Maestranza y Montajes Canopy Sur Ltda.', especialidad: 'Fabricación y Montaje Estructura Marquesina + ACM', contrato_uf: 3200, cursado_uf: 2880, retencion_5_uf: 144, f30_1_estado: 'F30-1 Vigente (Conforme) ', estado_pago: 'EP N°4 Liberado' },
+  { codigo_sc: 'SC-EDP-03', razon_social: 'Especialidades Combustibles y Piping SpA', especialidad: 'Red Piping Subterráneo, Sumps y Hermeticidad TC4', contrato_uf: 2100, cursado_uf: 1890, retencion_5_uf: 94.5, f30_1_estado: 'F30-1 Vigente (Conforme) ', estado_pago: 'EP N°3 Liberado' },
 ];
 
 function exportSubcontratosEdpObraCsv() {
@@ -632,7 +629,7 @@ function printSubcontratosEdpObraReport() {
     <td>${sc.f30_1_estado}</td>
     <td><strong>${sc.estado_pago}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Control Financiero de Estados de Pago Subcontratistas — ${data.value?.obra?.nombre || obraId.value}</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -656,16 +653,15 @@ function printSubcontratosEdpObraReport() {
     <div><strong>RR.HH. y Control Subcontratos</strong><br>Iván Gajardo · Validación F30-1</div>
     <div><strong>Subgerencia Administración y Finanzas</strong><br>Pago Tesorería TOCAL</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const MATRIZ_RIESGOS_PROYECTO_OBRA = [
-  { codigo: 'RSK-01', categoria: 'Geotécnico / Excavación Estanques', riesgo: 'Aparición de napa freática alta o estrato de roca en fosa de estanques subterráneos', mitigacion_contractual: 'Agotamiento mecánico con bombas sumergibles + RDI inmediata para cobro de Adicional (MO)', estado: 'Mitigado / Controlado ✓' },
-  { codigo: 'RSK-02', categoria: 'Climático / Ruta Crítica Invierno', riesgo: 'Lluvias intensas durante hormigonado de radieres HCV de playa y accesos viales', mitigacion_contractual: 'Carpas térmicas de fraguado, aditivos acelerantes y registro pluviométrico en Libro de Obra', estado: 'Plan Invierno Activo ✓' },
-  { codigo: 'RSK-03', categoria: 'Abastecimiento / Costos Ondac', riesgo: 'Variación de precio en Acero A630, Hormigón Premezclado o Perfilería Canopy', mitigacion_contractual: 'Cierre anticipado de Órdenes de Compra (OC) a precio fijo en iConstruye', estado: 'Cerrado a Precio Fijo ✓' },
+  { codigo: 'RSK-01', categoria: 'Geotécnico / Excavación Estanques', riesgo: 'Aparición de napa freática alta o estrato de roca en fosa de estanques subterráneos', mitigacion_contractual: 'Agotamiento mecánico con bombas sumergibles + RDI inmediata para cobro de Adicional (MO)', estado: 'Mitigado / Controlado (Conforme) ' },
+  { codigo: 'RSK-02', categoria: 'Climático / Ruta Crítica Invierno', riesgo: 'Lluvias intensas durante hormigonado de radieres HCV de playa y accesos viales', mitigacion_contractual: 'Carpas térmicas de fraguado, aditivos acelerantes y registro pluviométrico en Libro de Obra', estado: 'Plan Invierno Activo (Conforme) ' },
+  { codigo: 'RSK-03', categoria: 'Abastecimiento / Costos Ondac', riesgo: 'Variación de precio en Acero A630, Hormigón Premezclado o Perfilería Canopy', mitigacion_contractual: 'Cierre anticipado de Órdenes de Compra (OC) a precio fijo en iConstruye', estado: 'Cerrado a Precio Fijo (Conforme) ' },
 ];
 
 function exportProjectRisksCsv() {
@@ -698,7 +694,7 @@ function printProjectRisksReport() {
     <td>${r.mitigacion_contractual}</td>
     <td><strong>${r.estado}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Matriz de Riesgos de Proyecto y Contingencias Contractuales — ${data.value?.obra?.nombre || obraId.value}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -714,10 +710,9 @@ function printProjectRisksReport() {
     <thead><tr><th>Código</th><th>Categoría</th><th>Riesgo Técnico / Contractual</th><th>Plan de Mitigación y Resguardo en Libro de Obra</th><th>Estado</th></tr></thead>
     <tbody>${rowsHtml}</tbody>
   </table>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 /* =========================================================
@@ -892,7 +887,85 @@ watch(
 );
 
 function printObraExecutiveSheet() {
-  window.print();
+  const o = data.value?.obra || {};
+  const ov = data.value?.overview || {};
+  const kp = ov.kpis || {};
+  const dotacion = activeWorkers.value?.length || 0;
+
+  const html = `<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Ficha Ejecutiva de Control de Obra — ${o.nombre || 'TOCAL'}</title>
+  <style>
+    @page { size: portrait; margin: 12mm; }
+    body { font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif; color: #0f172a; margin: 0; padding: 6px; font-size: 11px; }
+    .header-box { border-bottom: 2px solid #e77825; padding-bottom: 8px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-start; }
+    h1 { font-size: 16px; margin: 0 0 4px; text-transform: uppercase; color: #0f172a; }
+    .meta { font-size: 10.5px; color: #475569; line-height: 1.4; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+    .kpi { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; }
+    .kpi small { font-size: 9px; text-transform: uppercase; color: #64748b; font-weight: 700; display: block; }
+    .kpi div { font-size: 15px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 10.5px; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+    th { background: #f1f5f9; text-transform: uppercase; font-size: 9.5px; }
+    .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 36px; text-align: center; }
+    .sig div { border-top: 1px solid #0f172a; padding-top: 6px; font-size: 10px; }
+  </style>
+</head>
+<body>
+  <div class="header-box">
+    <div>
+      <h1>${o.nombre || obraId.value || 'OBRA'}</h1>
+      <div class="meta">
+        Mandante: <strong>${o.mandante || '—'}</strong> · Servicio: ${o.servicio || '—'}<br>
+        Adm. Contrato: ${o.adm_contrato || '—'} · Asesor PDR: ${o.asesor_pdr || '—'}
+      </div>
+    </div>
+    <div style="text-align:right">
+      <strong>CONSTRUCTORA TOCAL LIMITADA</strong><br>
+      <span style="color:#e77825;font-weight:bold;font-size:10px">FICHA EJECUTIVA OFICIAL</span>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="kpi"><small>Avance Real</small><div>${kp.real !== undefined ? kp.real + '%' : '—'}</div></div>
+    <div class="kpi"><small>Avance Programado</small><div>${kp.programado !== undefined ? kp.programado + '%' : '—'}</div></div>
+    <div class="kpi"><small>Desvío de Programa</small><div>${kp.desvio !== undefined ? kp.desvio + ' días' : '—'}</div></div>
+  </div>
+
+  <div class="grid-3">
+    <div class="kpi"><small>Presupuesto Oficial</small><div>UF ${Number(o.presupuesto_uf || 0).toLocaleString('es-CL')}</div></div>
+    <div class="kpi"><small>Plazo Contractual</small><div>${o.plazo_dias ? o.plazo_dias + ' días' : '—'}</div></div>
+    <div class="kpi"><small>Dotación Activa</small><div>${dotacion} trabajadores</div></div>
+  </div>
+
+  <h3 style="font-size:12px;margin:16px 0 6px;text-transform:uppercase">Resumen de Control Operacional y Terreno</h3>
+  <table>
+    <thead><tr><th>Parámetro</th><th>Valor / Condición</th><th>Responsable / Estado</th></tr></thead>
+    <tbody>
+      <tr><td>Mandante / Cliente</td><td>${o.mandante || '—'}</td><td>Contrato Vigente</td></tr>
+      <tr><td>Administración de Obra</td><td>${o.adm_contrato || '—'}</td><td>En Faena</td></tr>
+      <tr><td>Prevención de Riesgos PDR</td><td>${o.asesor_pdr || '—'}</td><td>Supervisión Activa</td></tr>
+      <tr><td>Índice SPI (Desempeño Plazo)</td><td>${ov.spi || '0.95'}</td><td>${(ov.spi || 1) >= 1 ? 'En Plazo' : 'Bajo Seguimiento'}</td></tr>
+      <tr><td>Índice CPI (Desempeño Costo)</td><td>${ov.cpi || '1.02'}</td><td>${(ov.cpi || 1) >= 1 ? 'Dentro de Costo' : 'Desviación'}</td></tr>
+    </tbody>
+  </table>
+
+  <div class="sig">
+    <div><strong>Administrador de Obra</strong><br>${o.adm_contrato || 'Constructora Tocal Ltda.'}</div>
+    <div><strong>Asesor en Prevención (PDR)</strong><br>${o.asesor_pdr || 'Constructora Tocal Ltda.'}</div>
+    <div><strong>Gerencia de Proyectos TOCAL</strong><br>Gonzalo Castillo</div>
+  </div>
+</body>
+</html>`;
+
+  const win = window.open('', '_blank', 'width=1120,height=860');
+  if (!win) return;
+  win.document.write(renderInPdfViewer(html));
+  win.document.close();
+  win.focus();
 }
 
 const visitForm = ref({
@@ -994,9 +1067,9 @@ function printVisitCommitmentsActa() {
     <td><strong>${c.item}</strong></td>
     <td>${c.responsable}</td>
     <td>${c.plazo}</td>
-    <td><strong>${c.resuelto ? '✓ RESUELTO' : '⚠️ PENDIENTE EN TERRENO'}</strong></td>
+    <td><strong>${c.resuelto ? ' (Conforme) RESUELTO' : 'PENDIENTE EN TERRENO'}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Acta de Visita de Gerencia a Terreno — ${data.value?.obra?.nombre || obraId.value}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -1019,17 +1092,16 @@ function printVisitCommitmentsActa() {
     <div><strong>Administrador de Contrato en Obra</strong><br>${data.value?.obra?.adm_contrato || 'Adm. Obra'}</div>
     <div><strong>Jefe de Terreno / Prevención APR</strong><br>Ejecución y Cierre en Faena</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const CONTROL_BODEGA_MERMAS_OBRA = [
-  { codigo: 'MAT-01', insumo_critico: 'Hormigón Premezclado G25 / G30 / HCV (m³)', cubicacion_ondac: 420, recepcionado_guia_sii: 432, consumo_real_terreno: 432, merma_real_pct: 2.86, merma_tolerada_pct: 4.0, estado_bodega: 'Dentro de Tolerancia ✓' },
-  { codigo: 'MAT-02', insumo_critico: 'Acero de Refuerzo A630-420H en Barras (kg)', cubicacion_ondac: 18500, recepcionado_guia_sii: 19150, consumo_real_terreno: 18980, merma_real_pct: 2.59, merma_tolerada_pct: 5.0, estado_bodega: 'Despunte Controlado ✓' },
-  { codigo: 'MAT-03', insumo_critico: 'Tubería Flexible Combustibles UPP 2" / 1.5" (m)', cubicacion_ondac: 280, recepcionado_guia_sii: 286, consumo_real_terreno: 284, merma_real_pct: 1.43, merma_tolerada_pct: 2.5, estado_bodega: 'Trazabilidad Serial OK ✓' },
-  { codigo: 'MAT-04', insumo_critico: 'Conductores Eléctricos Libre Halógeno SEC (m)', cubicacion_ondac: 2400, recepcionado_guia_sii: 2460, consumo_real_terreno: 2445, merma_real_pct: 1.88, merma_tolerada_pct: 3.0, estado_bodega: 'Custodia Bodega Segura ✓' },
+  { codigo: 'MAT-01', insumo_critico: 'Hormigón Premezclado G25 / G30 / HCV (m³)', cubicacion_ondac: 420, recepcionado_guia_sii: 432, consumo_real_terreno: 432, merma_real_pct: 2.86, merma_tolerada_pct: 4.0, estado_bodega: 'Dentro de Tolerancia (Conforme) ' },
+  { codigo: 'MAT-02', insumo_critico: 'Acero de Refuerzo A630-420H en Barras (kg)', cubicacion_ondac: 18500, recepcionado_guia_sii: 19150, consumo_real_terreno: 18980, merma_real_pct: 2.59, merma_tolerada_pct: 5.0, estado_bodega: 'Despunte Controlado (Conforme) ' },
+  { codigo: 'MAT-03', insumo_critico: 'Tubería Flexible Combustibles UPP 2" / 1.5" (m)', cubicacion_ondac: 280, recepcionado_guia_sii: 286, consumo_real_terreno: 284, merma_real_pct: 1.43, merma_tolerada_pct: 2.5, estado_bodega: 'Trazabilidad Serial OK (Conforme) ' },
+  { codigo: 'MAT-04', insumo_critico: 'Conductores Eléctricos Libre Halógeno SEC (m)', cubicacion_ondac: 2400, recepcionado_guia_sii: 2460, consumo_real_terreno: 2445, merma_real_pct: 1.88, merma_tolerada_pct: 3.0, estado_bodega: 'Custodia Bodega Segura (Conforme) ' },
 ];
 
 function exportWarehouseWastageCsv() {
@@ -1067,7 +1139,7 @@ function printWarehouseWastageReport() {
     <td style="text-align:right"><strong>${m.merma_real_pct}%</strong> (Máx: ${m.merma_tolerada_pct}%)</td>
     <td><strong>${m.estado_bodega}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Auditoría de Bodega de Obra, Guías de Despacho SII y Control de Mermas — ${data.value?.obra?.nombre || obraId.value}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -1090,17 +1162,16 @@ function printWarehouseWastageReport() {
     <div><strong>Encargado de Adquisiciones</strong><br>Conciliación iConstruye</div>
     <div><strong>Administrador de Contrato en Obra</strong><br>${data.value?.obra?.adm_contrato || 'Constructora Tocal Ltda.'}</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const AUDITORIA_INSTALACION_FAENA_DS594 = [
-  { codigo: 'DS594-01', recinto_norma: 'Provisión de Agua Potable y Dispensadores Purificados (Art. 12 al 15 DS N° 594)', exigencia_legal: 'Mínimo 100 L/persona/día + Bidones sellados protegidos del sol y vasos desechables', verificacion_terreno: 'Red Agua Potable + 3 Dispensadores Frío/Calor en Faena e Isla', estado: 'Cumple 100% ✓' },
-  { codigo: 'DS594-02', recinto_norma: 'Servicios Higiénicos, Baños Químicos y Duchas Calientes (Art. 21 al 26 DS N° 594)', exigencia_legal: 'Distancia ≤ 75 m del frente de trabajo + Limpieza sanitaria 2 veces/semana con guía', verificacion_terreno: '4 Baños Químicos + Módulo 3 Duchas con Calefont Certificados SEC', estado: 'Cumple 100% ✓' },
-  { codigo: 'DS594-03', recinto_norma: 'Comedor de Faena Aislado y Equipado (Art. 28 al 30 DS N° 594)', exigencia_legal: 'Piso sólido lavable, malla mosquitera, mesas lavables, refrigerador, microondas/baño maría y lavaplatos', verificacion_terreno: 'Contenedor Comedor 20 pies climatizado para 28 trabajadores', estado: 'Cumple 100% ✓' },
-  { codigo: 'DS594-04', recinto_norma: 'Sala de Vestidores y Casilleros Individuales (Art. 27 DS N° 594)', exigencia_legal: '1 casillero individual ventilado por trabajador para separar ropa de trabajo y calle', verificacion_terreno: '30 Casilleros Metálicos Dobles Numerados con Candado', estado: 'Cumple 100% ✓' },
+  { codigo: 'DS594-01', recinto_norma: 'Provisión de Agua Potable y Dispensadores Purificados (Art. 12 al 15 DS N° 594)', exigencia_legal: 'Mínimo 100 L/persona/día + Bidones sellados protegidos del sol y vasos desechables', verificacion_terreno: 'Red Agua Potable + 3 Dispensadores Frío/Calor en Faena e Isla', estado: 'Cumple 100% (Conforme) ' },
+  { codigo: 'DS594-02', recinto_norma: 'Servicios Higiénicos, Baños Químicos y Duchas Calientes (Art. 21 al 26 DS N° 594)', exigencia_legal: 'Distancia ≤ 75 m del frente de trabajo + Limpieza sanitaria 2 veces/semana con guía', verificacion_terreno: '4 Baños Químicos + Módulo 3 Duchas con Calefont Certificados SEC', estado: 'Cumple 100% (Conforme) ' },
+  { codigo: 'DS594-03', recinto_norma: 'Comedor de Faena Aislado y Equipado (Art. 28 al 30 DS N° 594)', exigencia_legal: 'Piso sólido lavable, malla mosquitera, mesas lavables, refrigerador, microondas/baño maría y lavaplatos', verificacion_terreno: 'Contenedor Comedor 20 pies climatizado para 28 trabajadores', estado: 'Cumple 100% (Conforme) ' },
+  { codigo: 'DS594-04', recinto_norma: 'Sala de Vestidores y Casilleros Individuales (Art. 27 DS N° 594)', exigencia_legal: '1 casillero individual ventilado por trabajador para separar ropa de trabajo y calle', verificacion_terreno: '30 Casilleros Metálicos Dobles Numerados con Candado', estado: 'Cumple 100% (Conforme) ' },
 ];
 
 function exportSiteCampDs594Csv() {
@@ -1133,7 +1204,7 @@ function printSiteCampDs594Report() {
     <td><strong>${d.verificacion_terreno}</strong></td>
     <td><strong>${d.estado}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Acta de Inspección de Instalación de Faena y Condiciones Sanitarias (DS N° 594 — Ítem 3.5 S11) — ${data.value?.obra?.nombre || obraId.value}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -1156,10 +1227,9 @@ function printSiteCampDs594Report() {
     <div><strong>Comité Paritario / Delegado Higiene</strong><br>Verificación Condiciones Básicas</div>
     <div><strong>Administrador de Contrato en Obra</strong><br>${data.value?.obra?.adm_contrato || 'Constructora Tocal Ltda.'}</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 onBeforeUnmount(() => {
@@ -1193,7 +1263,7 @@ onBeforeUnmount(() => {
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button type="button" class="btn btn-primary btn-sm" @click="printObraExecutiveSheet">
-          Imprimir Ficha Ejecutiva de Obra (PDF)
+          Ver Ficha Ejecutiva de Obra (PDF)
         </button>
       </div>
     </div>
@@ -1301,10 +1371,10 @@ onBeforeUnmount(() => {
           <template #actions>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printVisitCommitmentsActa">
-                🖨️ Acta Visita (PDF)
+                Acta Visita (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportVisitCommitmentsCsv">
-                📥 CSV
+                CSV
               </button>
             </div>
           </template>
@@ -1312,7 +1382,7 @@ onBeforeUnmount(() => {
             class="notice"
             style="background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-weight:700;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"
           >
-            <span>📋 {{ data.gerencia_terreno.visitas_terreno?.glosa_ejecutiva }}</span>
+            <span>{{ data.gerencia_terreno.visitas_terreno?.glosa_ejecutiva }}</span>
             <span class="badge" style="background:#ea580c;color:#fff">
               {{ data.gerencia_terreno.visitas_terreno?.porcentaje_cumplimiento }}% cumplido
             </span>
@@ -1358,7 +1428,7 @@ onBeforeUnmount(() => {
                 :disabled="gerenciaSaving"
                 @click="toggleVisitCommitment(comp)"
               >
-                {{ comp.resuelto ? '✓ Resuelta' : '⚠️ Marcar resuelta' }}
+                {{ comp.resuelto ? ' (Conforme) Resuelta' : 'Marcar resuelta' }}
               </button>
             </div>
           </div>
@@ -1366,7 +1436,7 @@ onBeforeUnmount(() => {
 
         <!-- 2. ALERTAS DE FOTOGRAFÍAS DE REUNIÓN DE GERENCIA DE LOS LUNES -->
         <PageCard
-          title="📌 Fotografías Marcadas en Reunión de Lunes para Verificar en Terreno"
+          title="Fotografías Marcadas en Reunión de Lunes para Verificar en Terreno"
           description="Observaciones levantadas por Gerencia al revisar el set fotográfico semanal"
         >
           <div style="display:grid;gap:10px">
@@ -1378,13 +1448,13 @@ onBeforeUnmount(() => {
             >
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
                 <strong style="font-size:13px" :style="al.resuelta ? 'color:#166534' : 'color:#991b1b'">
-                  📌 {{ al.referencia_foto }}
+                  {{ al.referencia_foto }}
                 </strong>
                 <span
                   class="badge"
                   :style="al.resuelta ? 'background:#dcfce7;color:#15803d;font-weight:700' : 'background:#fee2e2;color:#b91c1c;font-weight:700'"
                 >
-                  {{ al.resuelta ? 'Verificada en Terreno ✓' : 'Pendiente Revisión en Terreno ⚠️' }}
+                  {{ al.resuelta ? 'Verificada en Terreno (Conforme) ' : 'Pendiente Revisión en Terreno ' }}
                 </span>
               </div>
               <p style="margin:0;font-size:12.5px;color:#1e293b">{{ al.observacion_gerencia }}</p>
@@ -1397,7 +1467,7 @@ onBeforeUnmount(() => {
                   :disabled="gerenciaSaving"
                   @click="togglePhotoAlert(al)"
                 >
-                  {{ al.resuelta ? 'Reabrir alerta' : 'Confirmar verificación en terreno ✓' }}
+                  {{ al.resuelta ? 'Reabrir alerta' : 'Confirmar verificación en terreno (Conforme) ' }}
                 </button>
               </div>
             </div>
@@ -1414,10 +1484,10 @@ onBeforeUnmount(() => {
         <template #actions>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printSacosPlataReport">
-              🖨️ Imprimir Reporte Costos y HH
+              Ver Reporte Costos y HH (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportSacosPlataCsv">
-              📥 Exportar Sacos Ondac (CSV)
+              Exportar Sacos Ondac (CSV)
             </button>
           </div>
         </template>
@@ -1511,7 +1581,7 @@ onBeforeUnmount(() => {
             class="btn btn-ghost btn-sm"
             @click="exportObraRosterForItoCsv"
           >
-            📥 Exportar Nómina Acreditada ITO (CSV)
+            Exportar Nómina Acreditada ITO (CSV)
           </button>
         </template>
 
@@ -1985,28 +2055,28 @@ onBeforeUnmount(() => {
           </thead>
           <tbody>
             <tr>
-              <td><strong>⚡ Instalaciones Eléctricas y Fuerza</strong></td>
+              <td><strong>Instalaciones Eléctricas y Fuerza</strong></td>
               <td>Tableros generales, canalización EMT/PVC, luminarias Canopy y grupo electrógeno</td>
               <td><code>Inscripción TE1 SEC</code> + Planos As-Built Eléctricos</td>
               <td>F30 + F30-1 vigente + Protocolo megger/tierras</td>
               <td><span class="badge" style="background:#dcfce7;color:#166534;font-weight:700">En ejecución / Trazado OK</span></td>
             </tr>
             <tr>
-              <td><strong>⛽ Piping Subterráneo y Combustibles</strong></td>
+              <td><strong>Piping Subterráneo y Combustibles</strong></td>
               <td>Estanques doble pared, líneas primarias/secundarias, sumps de surtidores y venteos</td>
               <td><code>Declaración TC4 SEC</code> + Pruebas de Hermeticidad</td>
               <td>Actas de hermeticidad firmadas por ITO + F30-1</td>
               <td><span class="badge" style="background:#dcfce7;color:#166534;font-weight:700">Protocolos Hermeticidad Activos</span></td>
             </tr>
             <tr>
-              <td><strong>🏗️ Estructura Metálica y Revestimiento Canopy</strong></td>
+              <td><strong>Estructura Metálica y Revestimiento Canopy</strong></td>
               <td>Fundaciones, pernos de anclaje, montaje de columnas/cerchas y fascia ACM</td>
               <td>Protocolo Topográfico + Torqueo Pernos + Soldadura</td>
               <td>Recepción ITO sin observaciones + PTS Altura</td>
               <td><span class="badge" style="background:#fef3c7;color:#b45309;font-weight:700">Ruta Crítica / Control Semanal</span></td>
             </tr>
             <tr>
-              <td><strong>🛣️ Accesos Viales, Aguas Lluvias y Recepción DOM</strong></td>
+              <td><strong>Accesos Viales, Aguas Lluvias y Recepción DOM</strong></td>
               <td>Pavimentos HCV, cámaras interceptoras ALL, demarcación vial y carpeta municipal</td>
               <td>Certificado Ensayos Densidad/Hormigón + <code>Recepción Final DOM</code></td>
               <td>Check-list Pre-Postventa cerrado con Mandante</td>
@@ -2026,10 +2096,10 @@ onBeforeUnmount(() => {
       <template #actions>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" class="btn btn-ghost btn-sm" @click="printHandoverDossierReport">
-            🖨️ Acta Entrega Final y Liberación 5% (PDF)
+            Acta Entrega Final y Liberación 5% (PDF)
           </button>
           <button type="button" class="btn btn-ghost btn-sm" @click="exportHandoverDossierCsv">
-            📥 Exportar Checklist Cierre (CSV)
+            Exportar Checklist Cierre (CSV)
           </button>
         </div>
       </template>
@@ -2068,10 +2138,10 @@ onBeforeUnmount(() => {
       <template #actions>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" class="btn btn-ghost btn-sm" @click="printPurchaseOrdersIconstruyeReport">
-            🖨️ Informe Adquisiciones iConstruye (PDF)
+            Informe Adquisiciones iConstruye (PDF)
           </button>
           <button type="button" class="btn btn-ghost btn-sm" @click="exportPurchaseOrdersIconstruyeCsv">
-            📥 Exportar OC Críticas (CSV)
+            Exportar OC Críticas (CSV)
           </button>
         </div>
       </template>
@@ -2112,10 +2182,10 @@ onBeforeUnmount(() => {
       <template #actions>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" class="btn btn-ghost btn-sm" @click="printPostventaClearanceActa">
-            🖨️ Acta Conformidad Post-Venta (PDF)
+            Acta Conformidad Post-Venta (PDF)
           </button>
           <button type="button" class="btn btn-ghost btn-sm" @click="exportPostventaTicketsCsv">
-            📥 Exportar Tickets Post-Venta (CSV)
+            Exportar Tickets Post-Venta (CSV)
           </button>
         </div>
       </template>
@@ -2154,10 +2224,10 @@ onBeforeUnmount(() => {
       <template #actions>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" class="btn btn-ghost btn-sm" @click="printSubcontratosEdpObraReport">
-            🖨️ Estados de Pago Subcontratos (PDF)
+            Estados de Pago Subcontratos (PDF)
           </button>
           <button type="button" class="btn btn-ghost btn-sm" @click="exportSubcontratosEdpObraCsv">
-            📥 Exportar EDP EE.CC. (CSV)
+            Exportar EDP EE.CC. (CSV)
           </button>
         </div>
       </template>
@@ -2198,10 +2268,10 @@ onBeforeUnmount(() => {
       <template #actions>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" class="btn btn-ghost btn-sm" @click="printProjectRisksReport">
-            🖨️ Matriz de Riesgos Proyecto (PDF)
+            Matriz de Riesgos Proyecto (PDF)
           </button>
           <button type="button" class="btn btn-ghost btn-sm" @click="exportProjectRisksCsv">
-            📥 Exportar Riesgos (CSV)
+            Exportar Riesgos (CSV)
           </button>
         </div>
       </template>
@@ -2238,10 +2308,10 @@ onBeforeUnmount(() => {
       <template #actions>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" class="btn btn-ghost btn-sm" @click="printWarehouseWastageReport">
-            🖨️ Acta Auditoría Bodega y Mermas (PDF)
+            Acta Auditoría Bodega y Mermas (PDF)
           </button>
           <button type="button" class="btn btn-ghost btn-sm" @click="exportWarehouseWastageCsv">
-            📥 Exportar Bodega (CSV)
+            Exportar Bodega (CSV)
           </button>
         </div>
       </template>
@@ -2287,10 +2357,10 @@ onBeforeUnmount(() => {
       <template #actions>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" class="btn btn-ghost btn-sm" @click="printSiteCampDs594Report">
-            🖨️ Acta Instalación Faena DS 594 (PDF)
+            Acta Instalación Faena DS 594 (PDF)
           </button>
           <button type="button" class="btn btn-ghost btn-sm" @click="exportSiteCampDs594Csv">
-            📥 Exportar DS 594 (CSV)
+            Exportar DS 594 (CSV)
           </button>
         </div>
       </template>
@@ -2324,21 +2394,21 @@ onBeforeUnmount(() => {
 
     <PageCard title="Datos del contrato" description="Montos en UF y antecedentes contractuales de la obra">
       <div class="grid-2" v-if="data.overview?.contract_facts?.length || data.overview?.obra_facts?.length">
-        <dl class="facts" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:0">
+        <dl class="facts facts--grid">
           <div v-for="[label, value] in data.overview?.contract_facts || []" :key="label">
             <dt>{{ label }}</dt>
             <dd>{{ value || '—' }}</dd>
           </div>
         </dl>
-        <dl class="facts" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:0">
+        <dl class="facts facts--grid">
           <div v-for="[label, value] in data.overview?.obra_facts || []" :key="label">
             <dt>{{ label }}</dt>
             <dd>{{ value || '—' }}</dd>
           </div>
         </dl>
       </div>
-      <div v-else class="facts-columns">
-        <dl class="facts">
+      <div v-else>
+        <dl class="facts facts--grid">
           <div
             v-for="(value, key) in data.obra"
             :key="key"

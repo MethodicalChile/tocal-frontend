@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { ArrowLeft, UserRound, Building2, BriefcaseBusiness, ShieldCheck } from 'lucide-vue-next';
@@ -181,7 +182,7 @@ function printAnexoCambioHito() {
   const c = laborCycle.value?.contrato || contractForm.value;
   const win = window.open('', '_blank', 'width=860,height=880');
   if (!win) return;
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Anexo de Contrato / Cambio de Hito — ${nombre.value}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 32px; font-size: 12.5px; line-height: 1.55; }
@@ -199,17 +200,16 @@ function printAnexoCambioHito() {
     <div><strong>${nombre.value}</strong><br>RUT: ${record.value?.rut || '—'}<br>Firma del Trabajador</div>
     <div><strong>p.p. CONSTRUCTORA TOCAL LTDA.</strong><br>RUT: 76.022.955-5<br>Don Julio Robert Maturana · Representante Legal</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function printPazYSalvoBodega() {
   const c = laborCycle.value?.contrato || contractForm.value;
   const win = window.open('', '_blank', 'width=860,height=840');
   if (!win) return;
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Certificado Paz y Salvo de Bodega — ${nombre.value}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 32px; font-size: 12px; }
@@ -241,10 +241,9 @@ function printPazYSalvoBodega() {
     <div><strong>Bodeguero de Obra TOCAL</strong><br>Timbre y V°B° Paz y Salvo Bodega</div>
     <div><strong>Administrador de Obra / RR.HH.</strong><br>Autorización Cierre y Finiquito</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function printExclusiveEppForm28() {
@@ -258,9 +257,9 @@ function printExclusiveEppForm28() {
     <td style="text-align:center"><strong>${e.cantidad || 1}</strong></td>
     <td>Certificado Calidad ISP Vigente (DS N° 18)</td>
     <td>${e.fecha_entrega || '—'}</td>
-    <td>${e.firmado_recepcion ? '✓ Firmado Conforme' : 'Pendiente'}</td>
+    <td>${e.firmado_recepcion ? ' (Conforme) Firmado Conforme' : 'Pendiente'}</td>
   </tr>`).join('') || '<tr><td colspan="7">Sin entregas registradas aún</td></tr>';
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Formulario Exclusivo de Entrega de EPP (Ítem 2.8 S11) — ${nombre.value}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -288,10 +287,9 @@ function printExclusiveEppForm28() {
     <div><strong>Bodeguero de Obra TOCAL</strong><br>Entrega Física y Control de Stock</div>
     <div><strong>Experto en Prevención de Riesgos (APR)</strong><br>Verificación Sello ISP (Ítem 2.10 S11)</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function exportWorkerPreventionCsv() {
@@ -337,7 +335,7 @@ function printDedicatedArt184DefenseDossier() {
     <td>${p.evidencia_respaldo}</td>
     <td><strong>${p.estado}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Dossier de Defensa Judicial Art. 184 CT — ${nombre.value}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -364,10 +362,9 @@ function printDedicatedArt184DefenseDossier() {
     <div><strong>Jefe Depto. Prevención Corporativo</strong><br>Alejandro Nilo · Constructora Tocal Ltda.</div>
     <div><strong>Gerencia General / Representante Legal</strong><br>Don Julio Robert Maturana · Respaldo Judicial</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function printDedicatedContractAndDescriptor() {
@@ -378,7 +375,7 @@ function printDedicatedContractAndDescriptor() {
   const fnList = (desc.funciones || []).map(f => `<li>${f}</li>`).join('');
   const rkList = (desc.riesgos_criticos || []).map(r => `<li>${r}</li>`).join('');
   const epList = (desc.epp_obligatorios || []).map(e => `<li><strong>EPP:</strong> ${e}</li>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Contrato Individual de Trabajo y Descriptor 2.2 — ${nombre.value}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; line-height: 1.5; }
@@ -407,10 +404,9 @@ function printDedicatedContractAndDescriptor() {
     <div><strong>${nombre.value}</strong><br>RUT: ${record.value?.rut || '—'} · Firma Recepción Trabajador</div>
     <div><strong>p.p. CONSTRUCTORA TOCAL LTDA.</strong><br>RUT: 76.022.955-5 · Don Julio Robert Maturana</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function printDedicatedOfficialFiniquito() {
@@ -418,7 +414,7 @@ function printDedicatedOfficialFiniquito() {
   const f = laborCycle.value?.simulacion_finiquito || {};
   const win = window.open('', '_blank', 'width=920,height=920');
   if (!win) return;
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Finiquito de Contrato de Trabajo — ${nombre.value}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 11.5px; line-height: 1.5; }
@@ -450,10 +446,9 @@ function printDedicatedOfficialFiniquito() {
     <div><strong>p.p. CONSTRUCTORA TOCAL LTDA.</strong><br>RUT: 76.022.955-5 · Don Julio Robert Maturana</div>
     <div><strong>MINISTRO DE FE (Notario / Inspector DT)</strong><br>Ratificación Art. 177 Código del Trabajo</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function printDedicatedQrCredentialPass() {
@@ -462,7 +457,7 @@ function printDedicatedQrCredentialPass() {
   const cellsSvg = qrMatrix.value.map(cell => `<rect x="${cell.c}" y="${cell.r}" width="1" height="1" fill="#171716" />`).join('');
   const asig = sortedAssignments.value[0];
   const semLabel = habPreventiva.value?.estado_habilitacion === 'habilitado' ? 'VERDE · HABILITADO EN OBRA' : habPreventiva.value?.estado_habilitacion === 'condicionado' ? 'AMARILLO · OBSERVADO' : 'ROJO · NO HABILITADO';
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Credencial QR de Obra (RF-15) — ${nombre.value}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; }
@@ -488,10 +483,9 @@ function printDedicatedQrCredentialPass() {
       </div>
     </div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function printDedicatedHombreNuevoActa() {
@@ -500,7 +494,7 @@ function printDedicatedHombreNuevoActa() {
   const trRows = trainings.value.map(t => `<li><strong>${t.tipo_capacitacion_nombre}</strong> — ${fecha(t.fecha_realizacion)} (${t.estado})</li>`).join('') || '<li>Sin registros de capacitación</li>';
   const epRows = eppDeliveries.value.map(e => `<li><strong>${e.categoria_epp_nombre || e.categoria_nombre || e.elemento}</strong> (x${e.cantidad}) — ${fecha(e.fecha_entrega)}</li>`).join('') || '<li>Sin entregas de EPP</li>';
   const sigImg = workerSignatureDataUrl.value ? `<img src="${workerSignatureDataUrl.value}" style="max-height:65px;display:block;margin:0 auto 4px" /><small style="color:#166534;font-size:10px">Firmado digitalmente (${signatureTimestamp.value})</small>` : '';
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Acta Inducción Hombre Nuevo, PTS y EPP — ${nombre.value}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; line-height: 1.5; }
@@ -521,10 +515,9 @@ function printDedicatedHombreNuevoActa() {
     <div>${sigImg}<div class="sig-line"><strong>${nombre.value}</strong><br>RUT: ${record.value?.rut || '—'} · Firma Recepción Conforme Trabajador</div></div>
     <div><div class="sig-line"><strong>Departamento de Prevención de Riesgos / Jefatura</strong><br>Constructora Tocal Limitada · Relator / APR Responsable</div></div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const overtimeHours50 = ref(12);
@@ -549,7 +542,7 @@ function printAttendance23AndOvertimeSheet() {
   const a = attendance23AndOvertime.value;
   const win = window.open('', '_blank', 'width=880,height=840');
   if (!win) return;
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Certificado Libro de Asistencia (Ítem 2.3 S11) y Horas Extra 50% — ${nombre.value}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -581,10 +574,9 @@ function printAttendance23AndOvertimeSheet() {
     <div><strong>Administrativo / Jefe de Terreno</strong><br>Cierre Libro Asistencia Día 25</div>
     <div><strong>RR.HH. Casa Matriz Linares</strong><br>Proceso Liquidación de Sueldo</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const monthlyPayslipDay25 = computed(() => {
@@ -623,7 +615,7 @@ function printMonthlyPayslipDay25() {
   const p = monthlyPayslipDay25.value;
   const win = window.open('', '_blank', 'width=880,height=860');
   if (!win) return;
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Liquidación Mensual de Remuneraciones (Corte Día 25) — ${nombre.value}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -652,10 +644,9 @@ function printMonthlyPayslipDay25() {
     <div><strong>${nombre.value}</strong><br>RUT ${record.value?.rut || '—'} · Recibí Conforme</div>
     <div><strong>p.p. CONSTRUCTORA TOCAL LTDA.</strong><br>RR.HH. Casa Matriz Linares (Ítem 2.4 S11)</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function loadStoredSignature() {
@@ -783,9 +774,6 @@ const qrMatrix = computed(() => {
   return cells;
 });
 
-function printCurrentSection() {
-  window.print();
-}
 
 let sequence = 0;
 
@@ -1184,7 +1172,7 @@ onBeforeUnmount(() => { sequence++; });
                 </span>
               </div>
               <div style="margin-top:12px;display:flex;gap:8px">
-                <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedQrCredentialPass">Imprimir Credencial QR</button>
+                <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedQrCredentialPass">Ver Credencial QR (PDF)</button>
                 <button type="button" class="btn btn-ghost btn-sm" @click="showQrCredential = false">Cerrar</button>
               </div>
             </div>
@@ -1210,7 +1198,7 @@ onBeforeUnmount(() => { sequence++; });
               <button type="button" class="btn btn-ghost btn-sm" @click="showSignaturePad = !showSignaturePad">
                 {{ showSignaturePad ? 'Ocultar Pizarra de Firma' : (workerSignatureDataUrl ? 'Actualizar Firma en Pantalla' : 'Firmar en Pantalla (Táctil / Mouse)') }}
               </button>
-              <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedHombreNuevoActa">Imprimir Acta A4 Dedicada (PDF)</button>
+              <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedHombreNuevoActa">Ver Acta A4 Dedicada (PDF)</button>
               <button type="button" class="btn btn-ghost btn-sm" @click="showPrintableActa = false">Cerrar</button>
             </div>
           </div>
@@ -1286,7 +1274,7 @@ onBeforeUnmount(() => { sequence++; });
             </div>
           </div>
         </div>
-        <dl class="facts" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px">
+        <dl class="facts facts--grid">
           <div><dt>Nombres</dt><dd>{{ record.nombres }}</dd></div>
           <div><dt>Apellido paterno</dt><dd>{{ record.apellido_paterno }}</dd></div>
           <div><dt>Apellido materno</dt><dd>{{ record.apellido_materno || '—' }}</dd></div>
@@ -1359,7 +1347,7 @@ onBeforeUnmount(() => { sequence++; });
                 class="btn btn-ghost btn-sm"
                 @click="printAnexoCambioHito"
               >
-                Imprimir Anexo Hito (`T.OBRA / TICM`)
+                Ver Anexo Hito (`T.OBRA / TICM`) (PDF)
               </button>
               <button
                 type="button"
@@ -1441,7 +1429,7 @@ onBeforeUnmount(() => { sequence++; });
               <span class="badge" style="background:#dcfce7;color:#166534;font-weight:800;padding:6px 10px">
                 {{ laborCycle.dossier_defensa_judicial_art184.estado_blindaje }}
               </span>
-              <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedArt184DefenseDossier">Imprimir Dossier Dedicado A4 (PDF)</button>
+              <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedArt184DefenseDossier">Ver Dossier Dedicado A4 (PDF)</button>
               <button type="button" class="btn btn-ghost btn-sm" @click="showPrintableLegalDefense = false">Cerrar</button>
             </div>
           </div>
@@ -1535,7 +1523,7 @@ onBeforeUnmount(() => { sequence++; });
             <div>
               <span class="muted">Caja Compensación y Bodega (`Ficha Tocal.xls`):</span><br>
               <strong>Crédito Caja Comp.: {{ laborCycle.contrato?.creditos_caja_compensacion || 'NO' }}</strong><br>
-              <small style="color:#15803d;font-weight:700">✓ Paz y Salvo Bodega (Herramientas / EPP sin cargos)</small>
+              <small style="color:#15803d;font-weight:700"> (Conforme) Paz y Salvo Bodega (Herramientas / EPP sin cargos)</small>
             </div>
             <div>
               <span class="muted">Tallas Ropa y EPP (Bodega):</span><br>
@@ -1676,7 +1664,7 @@ onBeforeUnmount(() => { sequence++; });
               <small class="muted">Código del Trabajo Arts. 10 y 159 · Ley N° 21.327 Modernización DT · Estándar COPEC / Aramco</small>
             </div>
             <div style="display:flex;gap:8px">
-              <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedContractAndDescriptor">Imprimir Contrato + Descriptor A4 (PDF)</button>
+              <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedContractAndDescriptor">Ver Contrato + Descriptor A4 (PDF)</button>
               <button type="button" class="btn btn-ghost btn-sm" @click="showPrintableContract = false">Cerrar</button>
             </div>
           </div>
@@ -1749,7 +1737,7 @@ onBeforeUnmount(() => { sequence++; });
               <button v-if="canManagePrev" type="button" class="btn btn-sm" :disabled="prevSaving" @click="submitEmitFiniquito">
                 Guardar / Emitir Finiquito en Historial
               </button>
-              <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedOfficialFiniquito">Imprimir Finiquito Oficial A4 (PDF)</button>
+              <button type="button" class="btn btn-primary btn-sm" @click="printDedicatedOfficialFiniquito">Ver Finiquito Oficial A4 (PDF)</button>
               <button type="button" class="btn btn-ghost btn-sm" @click="showPrintableFiniquito = false">Cerrar</button>
             </div>
           </div>

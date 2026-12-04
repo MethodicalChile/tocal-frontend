@@ -2,6 +2,7 @@ import { createApp, h } from 'vue';
 import { createRouter, createWebHistory, RouterView } from 'vue-router';
 import { state, refreshSession, ensurePermissions, can, canAccessSales } from './lib/state';
 import AppShell from './components/AppShell.vue';
+import './lib/pdfViewer.js';
 import './style.css';
 
 const routes = [

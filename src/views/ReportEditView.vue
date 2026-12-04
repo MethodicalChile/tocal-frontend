@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { ref, computed, watch } from 'vue';
 import { useRoute, useRouter, RouterLink } from 'vue-router';
 import { api } from '../lib/api';
@@ -124,18 +125,15 @@ async function flagPhotoForFieldReview(row, idx) {
 
 function printA3Sheet() {
   const d = data.value;
-  if (!d) {
-    window.print();
-    return;
-  }
+  if (!d) return;
   const win = window.open('', '_blank', 'width=1200,height=840');
   if (!win) {
-    window.print();
+    alert('Por favor permite las ventanas emergentes para ver el documento PDF.');
     return;
   }
   const b = d.gerencia_terreno?.bolsa_hh_y_sacos_plata || {};
   const a3 = d.executive_a3 || {};
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Sábana Ejecutiva A3 — ${d.obra?.nombre || d.report?.titulo}</title>
 <style>
   @page { size: A3 landscape; margin: 12mm; }
@@ -214,10 +212,9 @@ function printA3Sheet() {
     <div><strong>2. Revisión Oficina Técnica y PDR</strong><br>${d.obra?.asesor_pdr || 'Oficina Técnica / Jefe Prevención'}</div>
     <div><strong>3. V°B° Gerencia de Proyectos</strong><br>Gonzalo Castillo · Constructora Tocal Ltda.</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const preEmissionChecklist = computed(() => {
@@ -228,7 +225,7 @@ const preEmissionChecklist = computed(() => {
   const pdrPct = Number(d.executive_a3?.pdr_pct ?? 100);
   const visStep = (d.visacion?.aprobacion_gerencia?.estado === 'aprobado') ? 3 : (d.visacion?.revision_tecnica?.estado === 'aprobado' ? 2 : 1);
   return [
-    { codigo: 'CHK-1', item: 'Glosa Ejecutiva de Avance y Posibles Problemas redactada', ok: hasNotes, detalle: hasNotes ? 'Completada ✓' : 'Falta redactar nota' },
+    { codigo: 'CHK-1', item: 'Glosa Ejecutiva de Avance y Posibles Problemas redactada', ok: hasNotes, detalle: hasNotes ? 'Completada (Conforme) ' : 'Falta redactar nota' },
     { codigo: 'CHK-2', item: 'Curva S Física y Bolsa de Horas Hombre (HH) cuadradas', ok: true, detalle: `Avance real ${d.gerencia_terreno?.bolsa_hh_y_sacos_plata?.avance_fisico_real_pct ?? 0}%` },
     { codigo: 'CHK-3', item: 'Tacómetro Preventivo S11 MPS y Anexo 2 al día', ok: pdrPct >= 85, detalle: `${pdrPct}% cumplimiento MPS` },
     { codigo: 'CHK-4', item: 'Set Fotográfico por Frente Constructivo seleccionado', ok: includedPhotos > 0, detalle: `${includedPhotos} foto(s) incluidas` },
@@ -268,9 +265,9 @@ function printOfficialItoTransmittal() {
     <td><code>${c.codigo}</code></td>
     <td><strong>${c.item}</strong></td>
     <td>${c.detalle}</td>
-    <td><strong>${c.ok ? 'Verificado ✓' : 'Observado'}</strong></td>
+    <td><strong>${c.ok ? 'Verificado (Conforme) ' : 'Observado'}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Carta Conductora / Transmittal Oficial de Entrega a ITO — ${d.obra?.nombre || route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 32px; font-size: 12px; line-height: 1.5; }
@@ -300,10 +297,9 @@ function printOfficialItoTransmittal() {
     <div><strong>V°B° Gerencia de Proyectos TOCAL</strong><br>Gonzalo Castillo</div>
     <div><strong>Recibe Conforme: ITO / Mandante</strong><br>Nombre, Firma, Timbre y Fecha</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 </script>
 
@@ -353,7 +349,7 @@ function printOfficialItoTransmittal() {
               :aria-selected="activeTab === 'a3'"
               @click="activeTab = 'a3'"
             >
-              📐 Sábana Ejecutiva A3 (1 Hoja · «Una pura papeleta»)
+              Sábana Ejecutiva A3 (1 Hoja · «Una pura papeleta»)
             </button>
             <button
               type="button"
@@ -374,10 +370,10 @@ function printOfficialItoTransmittal() {
               <template #actions>
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                   <button type="button" class="btn btn-ghost btn-sm" @click="printOfficialItoTransmittal">
-                    🖨️ Carta Conductora / Transmittal ITO (PDF)
+                    Carta Conductora / Transmittal ITO (PDF)
                   </button>
                   <button type="button" class="btn btn-ghost btn-sm" @click="exportWeeklyCutSnapshotCsv">
-                    📥 Exportar Resumen Corte Semanal (CSV)
+                    Exportar Resumen Corte Semanal (CSV)
                   </button>
                 </div>
               </template>
@@ -390,7 +386,7 @@ function printOfficialItoTransmittal() {
                 >
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
                     <code>{{ chk.codigo }}</code>
-                    <strong>{{ chk.ok ? '✓ OK' : '⚠️ Revisar' }}</strong>
+                    <strong>{{ chk.ok ? ' (Conforme) OK' : 'Revisar' }}</strong>
                   </div>
                   <div style="font-weight:700;color:#0f172a">{{ chk.item }}</div>
                   <small style="display:block;margin-top:3px">{{ chk.detalle }}</small>
@@ -401,7 +397,7 @@ function printOfficialItoTransmittal() {
             <PageCard title="Contenido del informe" description="Título, fecha de corte, comentarios de avance y posibles problemas">
               <div v-if="data.editable" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
                 <small class="muted" style="width:100%;font-size:11.5px;font-weight:600;color:#0f172a">
-                  ⚡ Autocompletar Glosa Ejecutiva de Avance Semanal por Etapa Constructiva TOCAL:
+                  Autocompletar Glosa Ejecutiva de Avance Semanal por Etapa Constructiva TOCAL:
                 </small>
                 <button
                   v-for="tpl in PLANTILLAS_GLOSA_SEMANAL_TOCAL"
@@ -453,7 +449,7 @@ function printOfficialItoTransmittal() {
                   class="notice"
                   style="background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:12.5px"
                 >
-                  <strong>🛡️ Alerta Preventiva de Post-Venta y Garantía ({{ data.gerencia_terreno.contratistas_y_postventa.alerta_postventa_preventiva.sector }}):</strong>
+                  <strong>Alerta Preventiva de Post-Venta y Garantía ({{ data.gerencia_terreno.contratistas_y_postventa.alerta_postventa_preventiva.sector }}):</strong>
                   {{ data.gerencia_terreno.contratistas_y_postventa.alerta_postventa_preventiva.riesgo_detectado }}
                 </div>
               </div>
@@ -531,7 +527,7 @@ function printOfficialItoTransmittal() {
                       :disabled="saving"
                       @click="flagPhotoForFieldReview(r, idx)"
                     >
-                      📌 Marcar Alerta para Terreno (Lunes)
+                      Marcar Alerta para Terreno (Lunes)
                     </button>
                   </div>
                 </article>
@@ -548,7 +544,7 @@ function printOfficialItoTransmittal() {
           >
             <template #actions>
               <button type="button" class="btn btn-primary btn-sm" @click="printA3Sheet">
-                🖨️ Imprimir Sábana A3 Horizontal (1 Hoja)
+                Ver Sábana A3 Horizontal (PDF)
               </button>
             </template>
 
@@ -704,7 +700,7 @@ function printOfficialItoTransmittal() {
                         ? 'background:#dcfce7;color:#15803d;font-size:10.5px;padding:1px 6px'
                         : 'background:#fef3c7;color:#b45309;font-size:10.5px;padding:1px 6px'"
                     >
-                      {{ data.visacion[stepKey]?.estado === 'aprobado' ? 'Visado ✓' : 'Pendiente' }}
+                      {{ data.visacion[stepKey]?.estado === 'aprobado' ? 'Visado (Conforme) ' : 'Pendiente' }}
                     </span>
                   </div>
                   <div class="muted" style="font-size:0.72rem">

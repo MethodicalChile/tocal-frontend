@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { ref, computed, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { TrendingUp, FileSpreadsheet, Plus, Search, Filter, X, Download } from 'lucide-vue-next';
@@ -107,7 +108,7 @@ function printSalesBookSiiReport() {
       <td style="text-align:right"><strong>UF ${num(doc.afecto_uf, 2)}</strong></td>
     </tr>`;
   }).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Libro Oficial de Ventas y Facturación SII / Ondac — Constructora Tocal Ltda.</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -131,10 +132,9 @@ function printSalesBookSiiReport() {
     <div><strong>Subgerencia Administración y Finanzas</strong><br>Conciliación ERP Ondac</div>
     <div><strong>Gerencia General TOCAL</strong><br>Don Julio Robert Maturana</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const collectionsAgingLey21131 = computed(() => {
@@ -156,7 +156,7 @@ function printCollectionsAgingReport() {
   const c = collectionsAgingLey21131.value;
   const win = window.open('', '_blank', 'width=920,height=800');
   if (!win) return;
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Informe de Cobranza y Recaudación de Facturas (Ley N° 21.131 Pago a 30 Días)</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -183,10 +183,9 @@ function printCollectionsAgingReport() {
     <div><strong>Subgerencia Administración y Finanzas</strong><br>Control de Liquidez</div>
     <div><strong>Gerencia General TOCAL</strong><br>Don Julio Robert Maturana</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const f29Simulation = computed(() => {
@@ -230,7 +229,7 @@ function printF29TaxSimulationReport() {
   const f = f29Simulation.value;
   const win = window.open('', '_blank', 'width=940,height=800');
   if (!win) return;
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Pre-Liquidación Mensual Formulario 29 SII y Flujo de Caja Tributario — Constructora Tocal Ltda.</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -260,10 +259,9 @@ function printF29TaxSimulationReport() {
     <div><strong>Subgerencia Administración y Finanzas</strong><br>Casa Matriz Linares</div>
     <div><strong>Gerencia General TOCAL</strong><br>Autorización Pago SII</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function clearFilters() {
@@ -359,10 +357,10 @@ watch([year, kind, rubro, page], load, { immediate: true });
       <template #actions>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" class="btn btn-ghost btn-sm" @click="printF29TaxSimulationReport">
-            🖨️ Pre-Liquidación F29 SII (PDF)
+            Pre-Liquidación F29 SII (PDF)
           </button>
           <button type="button" class="btn btn-ghost btn-sm" @click="exportF29TaxSimulationCsv">
-            📥 Exportar Provisión F29 (CSV)
+            Exportar Provisión F29 (CSV)
           </button>
         </div>
       </template>
@@ -458,14 +456,14 @@ watch([year, kind, rubro, page], load, { immediate: true });
             class="btn btn-ghost btn-sm"
             @click="printCollectionsAgingReport"
           >
-            🖨️ Informe Cobranza Ley 21.131 (PDF)
+            Informe Cobranza Ley 21.131 (PDF)
           </button>
           <button
             type="button"
             class="btn btn-ghost btn-sm"
             @click="printSalesBookSiiReport"
           >
-            🖨️ Imprimir Libro Ventas SII / Ondac (PDF)
+            Ver Libro Ventas SII / Ondac (PDF)
           </button>
           <button
             type="button"

@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { computed, ref, watch, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { state, can } from '../../../lib/state';
@@ -143,9 +144,9 @@ function printDocTypesAndValidityReport() {
     <td><code>${t.codigo}</code></td>
     <td>${t.categoria}</td>
     <td>${t.requiere_vencimiento ? 'Sí' : 'No'}</td>
-    <td>${t.activo ? 'Activo ✓' : 'Inactivo'}</td>
+    <td>${t.activo ? 'Activo (Conforme) ' : 'Inactivo'}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Catálogo de Tipos Documentales y Vigencias Normativas — Constructora Tocal Ltda.</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 11.5px; }
@@ -174,10 +175,9 @@ function printDocTypesAndValidityReport() {
     <div><strong>Departamento de Prevención PDR</strong><br>Alejandro Nilo</div>
     <div><strong>Gerencia de Operaciones TOCAL</strong><br>Mario Poblete Álvarez</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 // Catálogos de Prevención (Etapa 3.5 y Etapa 9)
@@ -452,9 +452,9 @@ function printActiveAlertsReport() {
     <td><strong>${al.nivel === 'vencido' ? 'VENCIDO' : `Por vencer (${al.umbral_dias}d)`}</strong></td>
     <td>${al.obra_nombre || 'General'}</td>
     <td>${al.fecha_vencimiento} (${al.dias_restantes < 0 ? `vencido hace ${Math.abs(al.dias_restantes)}d` : `${al.dias_restantes}d`})</td>
-    <td>${al.leida ? 'Revisada ✓' : 'Pendiente'}</td>
+    <td>${al.leida ? 'Revisada (Conforme) ' : 'Pendiente'}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Reporte de Alertas Activas de Vencimiento Documental y Exámenes ACHS</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 11.5px; }
@@ -477,10 +477,9 @@ function printActiveAlertsReport() {
     <div><strong>Prevención de Riesgos PDR</strong><br>Alejandro Nilo</div>
     <div><strong>Administración de Obra</strong><br>Gestión de Renovación</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function newItem() { editing.value = null; form.value = emptyForm(); error.value = ''; info.value = ''; }
@@ -595,7 +594,7 @@ function printMilestoneDictionaryReport() {
     <td>${h.verificador_ito}</td>
     <td><strong>${h.indemnizacion_ley21122}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Diccionario Maestro de Hitos Contractuales por Obra o Faena (Ley N° 21.122) — TOCAL</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -619,10 +618,9 @@ function printMilestoneDictionaryReport() {
     <div><strong>Gerencia de Proyectos</strong><br>Gonzalo Castillo</div>
     <div><strong>Gerencia General TOCAL</strong><br>Don Julio Robert Maturana</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 </script>
 
@@ -635,10 +633,10 @@ function printMilestoneDictionaryReport() {
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button type="button" class="btn btn-ghost" @click="printDocTypesAndValidityReport">
-          🖨️ Imprimir Catálogo y Vigencias (PDF)
+          Ver Catálogo y Vigencias (PDF)
         </button>
         <button type="button" class="btn btn-ghost" @click="exportDocTypesAndValidityCsv">
-          📥 Exportar Catálogo (CSV)
+          Exportar Catálogo (CSV)
         </button>
         <button v-if="canCreate" type="button" class="btn btn-primary" :disabled="saving || loading" @click="seedBaseCatalogs">
           Cargar catálogos base TOCAL
@@ -785,7 +783,7 @@ function printMilestoneDictionaryReport() {
         <details v-if="canCreate" class="create-drawer">
           <summary class="create-drawer__trigger">Crear nueva categoría de EPP</summary>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
-            <small style="width:100%;font-weight:700;font-size:11.5px;color:#0f172a">⚡ Cargar Estándar Oficial de Bodega de Obra (`BODEGUERO DE OBRA.doc` + Estudio EPP ISP 2.10 S11):</small>
+            <small style="width:100%;font-weight:700;font-size:11.5px;color:#0f172a">Cargar Estándar Oficial de Bodega de Obra (`BODEGUERO DE OBRA.doc` + Estudio EPP ISP 2.10 S11):</small>
             <button
               v-for="ep in ESTANDAR_EPP_ISP_BODEGA_TOCAL"
               :key="ep.codigo"
@@ -811,7 +809,7 @@ function printMilestoneDictionaryReport() {
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
             <h2 style="margin:0">Categorías de Elementos de Protección Personal (EPP)</h2>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportPreventionCatalogsCsv">
-              📥 Exportar Catálogo EPP y PTS (CSV)
+              Exportar Catálogo EPP y PTS (CSV)
             </button>
           </div>
           <p class="maint-muted">Catálogo de EPP utilizado para registrar entregas y controlar reposiciones.</p>
@@ -847,7 +845,7 @@ function printMilestoneDictionaryReport() {
                 class="btn btn-ghost btn-sm"
                 @click="applyThresholdPreset({ u1: 60, u2: 30, u3: 7 }, 'Estándar Integral ACHS + RR.HH. (60d / 30d / 7d)')"
               >
-                ⚡ Aplicar Estándar Integral (60d / 30d / 7d)
+                Aplicar Estándar Integral (60d / 30d / 7d)
               </button>
               <button
                 v-if="canConfigureAlerts"
@@ -855,7 +853,7 @@ function printMilestoneDictionaryReport() {
                 class="btn btn-ghost btn-sm"
                 @click="applyThresholdPreset({ u1: 30, u2: 15, u3: 5 }, 'Estándar Contratos y Firma Legal (30d / 15d / 5d)')"
               >
-                📋 Aplicar Estándar RR.HH. (30d / 15d / 5d)
+                Aplicar Estándar RR.HH. (30d / 15d / 5d)
               </button>
             </div>
           </div>
@@ -922,10 +920,10 @@ function printMilestoneDictionaryReport() {
             <h2 style="margin:0">Alertas activas de vencimiento</h2>
             <div v-if="alertsList.length" style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printActiveAlertsReport">
-                🖨️ Imprimir Alertas Activas (PDF)
+                Ver Alertas Activas (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportActiveAlertsCsv">
-                📥 Exportar Alertas (CSV)
+                Exportar Alertas (CSV)
               </button>
             </div>
           </div>
@@ -980,10 +978,10 @@ function printMilestoneDictionaryReport() {
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printMilestoneDictionaryReport">
-              🖨️ Catálogo Hitos Ley 21.122 (PDF)
+              Catálogo Hitos Ley 21.122 (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportMilestoneDictionaryCsv">
-              📥 Exportar Hitos (CSV)
+              Exportar Hitos (CSV)
             </button>
           </div>
         </div>

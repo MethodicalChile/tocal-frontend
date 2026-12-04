@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { RouterLink } from 'vue-router';
 import {
@@ -251,7 +252,7 @@ function printMesaLunesActa() {
     <td style="text-align:center">${r.pdr_pct}%</td>
     <td style="text-align:center">${r.compromisos_pendientes}/${r.compromisos_total} tareas · ${r.alertas_fotos_lunes} fotos</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Acta Reunión de Operaciones de Lunes — Constructora Tocal Ltda.</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -276,10 +277,9 @@ function printMesaLunesActa() {
     <div><strong>Jefe Depto. Prevención PDR</strong><br>Alejandro Nilo / Mario Poblete</div>
     <div><strong>Jefe RR.HH. y Administración</strong><br>Iván Gajardo · Casa Matriz Linares</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const boardFinancialRadar = computed(() => {
@@ -330,7 +330,7 @@ function printBoardExecutiveSummary() {
       <td style="text-align:center">${r.pdr_pct}% MPS · ${r.rdi_pendientes} RDI</td>
     </tr>`;
   }).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Informe Consolidado de Directorio — Constructora Tocal Ltda.</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -354,10 +354,9 @@ function printBoardExecutiveSummary() {
     <div><strong>Subgerencia Administración y Finanzas</strong><br>Control WIP y Retenciones</div>
     <div><strong>Directorio / Gerencia General TOCAL</strong><br>Don Julio Robert Maturana</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const SUBCONTRATOS_RADAR_EJECUTIVO = [
@@ -400,7 +399,7 @@ function printSubcontratosRadarReport() {
     <td style="text-align:right"><strong>UF ${s.monto_edp_uf}</strong></td>
     <td><strong>${s.dictamen_tesoreria}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Radar Ejecutivo de Subcontratos y Blindaje Solidario Ley N° 20.123 — TOCAL</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -424,10 +423,9 @@ function printSubcontratosRadarReport() {
     <div><strong>Subgerencia Administración y Finanzas</strong><br>Autorización Estados de Pago EE.CC.</div>
     <div><strong>Gerencia de Proyectos TOCAL</strong><br>Gonzalo Castillo</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const CALENDARIO_GESTION_MENSUAL_TOCAL = [
@@ -448,7 +446,7 @@ function printMonthlyManagementCalendar() {
     <td><code>${c.respaldo_documento}</code></td>
     <td><strong>${c.estado}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Calendario Operacional de Cortes y Gestión Mensual — Constructora Tocal Ltda.</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -464,10 +462,9 @@ function printMonthlyManagementCalendar() {
     <thead><tr><th>Día / Frecuencia</th><th>Proceso Crítico de Negocio</th><th>Área Responsable</th><th>Entregable en Plataforma</th><th>Estado</th></tr></thead>
     <tbody>${rowsHtml}</tbody>
   </table>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 async function loadDashboard(force = false) {
@@ -560,7 +557,7 @@ function printTerritorialFootprintReport() {
     <td style="text-align:right"><strong>UF ${z.volumen_uf.toLocaleString('es-CL')}</strong></td>
     <td>${z.logistica_abastecimiento}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Mapa de Despliegue Territorial de Obras y Logística desde Casa Matriz Linares — Constructora Tocal Ltda.</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -584,10 +581,9 @@ function printTerritorialFootprintReport() {
     <div><strong>Jefe de Maquinaria y Logística</strong><br>Base Central Linares</div>
     <div><strong>Gerente General TOCAL</strong><br>Don Julio Robert Maturana</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 </script>
 
@@ -1132,7 +1128,7 @@ function printTerritorialFootprintReport() {
       >
         <template #actions>
           <button type="button" class="btn btn-ghost btn-sm" @click="printMonthlyManagementCalendar">
-            [PDF] Imprimir Calendario de Gestión (PDF)
+            [PDF] Ver Calendario de Gestión (PDF)
           </button>
         </template>
         <div class="tbl-wrap">
@@ -1211,7 +1207,7 @@ function printTerritorialFootprintReport() {
         <template #actions>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printMesaLunesActa">
-              [PDF] Imprimir Acta Lunes (PDF)
+              [PDF] Ver Acta Lunes (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportMesaLunesCsv">
               [CSV] Exportar Mesa Lunes (CSV)

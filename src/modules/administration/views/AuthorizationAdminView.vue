@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { state, refreshSession, selectCompany } from '../../../lib/state';
@@ -162,7 +163,7 @@ async function copyEntityId(val) {
 }
 
 function formatDetailValue(key, val) {
-  if (val === true) return key === 'leida' ? 'Leída ✓' : 'Sí';
+  if (val === true) return key === 'leida' ? 'Leída (Conforme) ' : 'Sí';
   if (val === false) return key === 'leida' ? 'No leída' : 'No';
   if (val === null || val === undefined || val === '') return '—';
   if (Array.isArray(val)) return val.length ? `${val.length} elemento(s)` : 'Vacío';
@@ -447,7 +448,7 @@ function printRbacMatrixReport() {
     <td><code>${a.rol}</code></td>
     <td>${obraNames.value[String(a.obra_id)] || a.obra_id || 'Alcance Global Empresa'}</td>
   </tr>`).join('') || '<tr><td colspan="3">Sin asignaciones específicas registradas</td></tr>';
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Matriz de Roles, Permisos RBAC y Estructura Organizacional — Constructora Tocal Ltda.</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 11.5px; }
@@ -476,10 +477,9 @@ function printRbacMatrixReport() {
     <div><strong>Gerencia de Operaciones</strong><br>Mario Poblete Álvarez</div>
     <div><strong>Gerencia General / Representante Legal</strong><br>Don Julio Robert Maturana</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 onMounted(load);
 watch(companyId, () => { roles.value=[]; permissions.value=[]; members.value=[]; assignments.value=[]; auditLogs.value=[]; allowed.value=false; canManage.value=false; if(companyId.value) load(); });
@@ -490,7 +490,7 @@ watch(companyId, () => { roles.value=[]; permissions.value=[]; members.value=[];
     <header class="authorization-admin__header">
       <div><h1>Empresa, usuarios, roles y permisos</h1><p>Administración general de la empresa, membresías, control de acceso RBAC y auditoría.</p></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-ghost" type="button" @click="printRbacMatrixReport">Imprimir Matriz RBAC (PDF)</button>
+        <button class="btn btn-ghost" type="button" @click="printRbacMatrixReport">Ver Matriz RBAC (PDF)</button>
         <button class="btn btn-ghost" type="button" @click="exportRbacMatrixCsv">Exportar Roles y Accesos (CSV)</button>
         <button class="btn btn-ghost" type="button" :disabled="loading || working" @click="load">Actualizar</button>
       </div>
@@ -522,7 +522,7 @@ watch(companyId, () => { roles.value=[]; permissions.value=[]; members.value=[];
               <label>RUT empresarial
                 <input v-model.trim="companyForm.rut" maxlength="14" placeholder="76.123.456-7" :disabled="!canEditCompany || working" @input="companyForm.rut = formatRut(companyForm.rut)" />
                 <small v-if="companyForm.rut" :style="{ color: isValidRut(companyForm.rut) ? '#166534' : '#b91c1c' }">
-                  {{ isValidRut(companyForm.rut) ? '✓ RUT válido' : '✕ Dígito verificador inválido' }}
+                  {{ isValidRut(companyForm.rut) ? ' (Conforme) RUT válido' : ' (No conforme) Dígito verificador inválido' }}
                 </small>
               </label>
               <label class="authorization-admin__check"><input v-model="companyForm.activa" type="checkbox" :disabled="!canEditCompany || working" /><span>Empresa activa</span></label>
@@ -652,7 +652,7 @@ watch(companyId, () => { roles.value=[]; permissions.value=[]; members.value=[];
                 <label v-if="newUser.crear_trabajador" style="max-width:280px">RUT del trabajador (opcional)
                   <input v-model.trim="newUser.rut" maxlength="14" placeholder="12.345.678-9" @input="newUser.rut = formatRut(newUser.rut)" />
                   <small v-if="newUser.rut" :style="{ color: isValidRut(newUser.rut) ? '#166534' : '#b91c1c' }">
-                    {{ isValidRut(newUser.rut) ? '✓ RUT válido' : '✕ Dígito verificador inválido' }}
+                    {{ isValidRut(newUser.rut) ? ' (Conforme) RUT válido' : ' (No conforme) Dígito verificador inválido' }}
                   </small>
                 </label>
               </div>
@@ -798,7 +798,7 @@ watch(companyId, () => { roles.value=[]; permissions.value=[]; members.value=[];
                     :title="`ID completo: ${log.entidad_id} (clic para copiar)`"
                     @click="copyEntityId(log.entidad_id)"
                   >
-                    {{ copiedAuditId === String(log.entidad_id) ? '✓ Copiado' : shortEntityId(log.entidad_id) }}
+                    {{ copiedAuditId === String(log.entidad_id) ? ' (Conforme) Copiado' : shortEntityId(log.entidad_id) }}
                   </button>
                   <span v-else class="muted">—</span>
                 </td>
@@ -829,7 +829,7 @@ watch(companyId, () => { roles.value=[]; permissions.value=[]; members.value=[];
                 </span>
                 <code class="audit-code" style="margin-top:6px">{{ actionMeta(activeAuditLog.accion).code }}</code>
               </div>
-              <button type="button" class="btn btn-ghost btn-sm" @click="activeAuditLog = null">✕ Cerrar</button>
+              <button type="button" class="btn btn-ghost btn-sm" @click="activeAuditLog = null"> (No conforme) Cerrar</button>
             </div>
 
             <div class="audit-cloud-modal__meta">
@@ -851,7 +851,7 @@ watch(companyId, () => { roles.value=[]; permissions.value=[]; members.value=[];
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px">
                   <code style="font-size:11.5px;word-break:break-all">{{ activeAuditLog.entidad_id }}</code>
                   <button type="button" class="audit-id-pill" @click="copyEntityId(activeAuditLog.entidad_id)">
-                    {{ copiedAuditId === String(activeAuditLog.entidad_id) ? '✓ Copiado' : 'Copiar ID' }}
+                    {{ copiedAuditId === String(activeAuditLog.entidad_id) ? ' (Conforme) Copiado' : 'Copiar ID' }}
                   </button>
                 </div>
               </div>

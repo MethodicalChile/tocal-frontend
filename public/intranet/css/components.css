@@ -1274,6 +1274,17 @@ details.inline-details[open] > summary {
   border-bottom: 1px solid var(--border);
 }
 
+dl.facts > div {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+dl.facts dd {
+  text-align: left;
+}
+
 .facts > div:first-child {
   padding-top: 0;
 }

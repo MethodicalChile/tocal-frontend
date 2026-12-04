@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { ref, computed, watch } from 'vue';
 import { useRoute, RouterLink } from 'vue-router';
 import { api } from '../lib/api';
@@ -203,7 +204,7 @@ function printSecMilestonesDossier() {
     <td><strong>${h.fecha_real}</strong></td>
     <td><strong>${h.estado}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Acta de Hitos Regulatorios SEC y Puesta en Marcha — ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -226,10 +227,9 @@ function printSecMilestonesDossier() {
     <div><strong>Encargado de Oficina Técnica TOCAL</strong><br>Control Carpeta de Entrega y Planos As-Built</div>
     <div><strong>Inspección Técnica de Obra (ITO / Mandante)</strong><br>Recepción para Puesta en Marcha</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function printReprogrammingMinute() {
@@ -244,7 +244,7 @@ function printReprogrammingMinute() {
     <td style="text-align:right">${t.desviacion_pp > 0 ? '+' : ''}${t.desviacion_pp} pp</td>
     <td>${t.criterio_analisis}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Minuta Técnica de Ruta Crítica y Reprogramación — ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -272,17 +272,16 @@ function printReprogrammingMinute() {
     <div><strong>Administrador de Contrato TOCAL</strong><br>Presentación a ITO / Mandante</div>
     <div><strong>Gerente de Proyectos TOCAL</strong><br>V°B° Reprogramación Contractual</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const PRODUCTIVIDAD_HH_FRENTES = [
-  { codigo: 'WBS-1.0', frente: '1. Movimiento de Tierras, Excavación Fosa Estanques y Rellenos', hh_ppto_mpp: 3400, hh_reales: 3320, avance_fisico_pct: 100, indice_productividad: '1,02 (Óptimo ✓)' },
-  { codigo: 'WBS-2.0', frente: '2. Fundaciones, Radier Industrial Playa y Obra Gruesa Tienda', hh_ppto_mpp: 5200, hh_reales: 5080, avance_fisico_pct: 96, indice_productividad: '0,98 (En rango ✓)' },
-  { codigo: 'WBS-3.0', frente: '3. Montaje Estructura Metálica Marquesina (Canopy) y Revestimiento ACM', hh_ppto_mpp: 3800, hh_reales: 3450, avance_fisico_pct: 92, indice_productividad: '1,01 (Óptimo ✓)' },
-  { codigo: 'WBS-4.0', frente: '4. Piping Subterráneo Combustibles, Sumps y Pruebas Hermeticidad TC4', hh_ppto_mpp: 2900, hh_reales: 2780, avance_fisico_pct: 95, indice_productividad: '0,99 (En rango ✓)' },
+  { codigo: 'WBS-1.0', frente: '1. Movimiento de Tierras, Excavación Fosa Estanques y Rellenos', hh_ppto_mpp: 3400, hh_reales: 3320, avance_fisico_pct: 100, indice_productividad: '1,02 (Óptimo (Conforme) )' },
+  { codigo: 'WBS-2.0', frente: '2. Fundaciones, Radier Industrial Playa y Obra Gruesa Tienda', hh_ppto_mpp: 5200, hh_reales: 5080, avance_fisico_pct: 96, indice_productividad: '0,98 (En rango (Conforme) )' },
+  { codigo: 'WBS-3.0', frente: '3. Montaje Estructura Metálica Marquesina (Canopy) y Revestimiento ACM', hh_ppto_mpp: 3800, hh_reales: 3450, avance_fisico_pct: 92, indice_productividad: '1,01 (Óptimo (Conforme) )' },
+  { codigo: 'WBS-4.0', frente: '4. Piping Subterráneo Combustibles, Sumps y Pruebas Hermeticidad TC4', hh_ppto_mpp: 2900, hh_reales: 2780, avance_fisico_pct: 95, indice_productividad: '0,99 (En rango (Conforme) )' },
   { codigo: 'WBS-5.0', frente: '5. Accesos Viales, Pavimentos HCV, Cámaras ALL y Terminaciones TE1/DOM', hh_ppto_mpp: 3200, hh_reales: 2890, avance_fisico_pct: 88, indice_productividad: '0,97 (Controlado)' },
 ];
 
@@ -318,7 +317,7 @@ function printHhProductivityReport() {
     <td style="text-align:right">${f.avance_fisico_pct}%</td>
     <td><strong>${f.indice_productividad}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Informe de Productividad y Rendimiento de Horas Hombre (HH) — Obra ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -341,10 +340,9 @@ function printHhProductivityReport() {
     <div><strong>Administrador de Contrato en Obra</strong><br>Constructora Tocal Ltda.</div>
     <div><strong>Gerente de Proyectos TOCAL</strong><br>Gonzalo Castillo · Control Bolsa HH</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const SUMINISTROS_MANDANTE_CRITICOS = [
@@ -387,7 +385,7 @@ function printMandanteSuppliesDelayMinute() {
     <td style="text-align:center"><strong>${s.desfase_dias > 0 ? `+${s.desfase_dias} días` : '0 días'}</strong></td>
     <td>${s.impacto_ruta_critica}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Acta de Trazabilidad de Suministros del Mandante y Respaldo de Plazo — Obra ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -411,17 +409,16 @@ function printMandanteSuppliesDelayMinute() {
     <div><strong>Administrador de Contrato en Obra</strong><br>Constructora Tocal Ltda.</div>
     <div><strong>Inspección Técnica de Obra (ITO / Mandante)</strong><br>Toma de Conocimiento</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const PROTOCOLOS_CALIDAD_LABORATORIO_PAC = [
-  { codigo: 'PAC-01', protocolo: 'Compactación Cama de Arena y Relleno Fosa Estanques (Densímetro Nuclear)', norma: 'NCh 1534 / Proctor Modificado ≥ 95% DMCS', resultado_ensayo: '96,4% DMCS (Cert. Lab. N° 412)', responsable: 'Encargado de Calidad TOCAL', estado: 'Aprobado ITO ✓' },
-  { codigo: 'PAC-02', protocolo: 'Rotura de Probetas de Hormigón 28 Días — Fundaciones Canopy y Edificio (G25)', norma: 'NCh 170 / NCh 1037 (fc ≥ 25 MPa)', resultado_ensayo: '28,6 MPa a 28 días (100% cumplimiento)', responsable: 'Laboratorio Oficial / Calidad Obra', estado: 'Aprobado ITO ✓' },
-  { codigo: 'PAC-03', protocolo: 'Hormigón de Pavimento de Alta Resistencia Playa de Islas y Accesos (HCV / G30)', norma: 'Flexotracción ≥ 4,8 MPa / Cono Abrams 6 cm', resultado_ensayo: '5,1 MPa · Curado con membrana activa', responsable: 'Encargado de Calidad / Jefe Terreno', estado: 'Aprobado ITO ✓' },
-  { codigo: 'PAC-04', protocolo: 'Protocolo Topográfico de Ejes, Pernos de Anclaje y Verticalidad Columnas Canopy', norma: 'Tolerancia ±3 mm Plomo Estructural', resultado_ensayo: 'Desviación máx. 1,5 mm · Torqueo 100%', responsable: 'Topógrafo / Oficina Técnica', estado: 'Liberado para Montaje ✓' },
+  { codigo: 'PAC-01', protocolo: 'Compactación Cama de Arena y Relleno Fosa Estanques (Densímetro Nuclear)', norma: 'NCh 1534 / Proctor Modificado ≥ 95% DMCS', resultado_ensayo: '96,4% DMCS (Cert. Lab. N° 412)', responsable: 'Encargado de Calidad TOCAL', estado: 'Aprobado ITO (Conforme) ' },
+  { codigo: 'PAC-02', protocolo: 'Rotura de Probetas de Hormigón 28 Días — Fundaciones Canopy y Edificio (G25)', norma: 'NCh 170 / NCh 1037 (fc ≥ 25 MPa)', resultado_ensayo: '28,6 MPa a 28 días (100% cumplimiento)', responsable: 'Laboratorio Oficial / Calidad Obra', estado: 'Aprobado ITO (Conforme) ' },
+  { codigo: 'PAC-03', protocolo: 'Hormigón de Pavimento de Alta Resistencia Playa de Islas y Accesos (HCV / G30)', norma: 'Flexotracción ≥ 4,8 MPa / Cono Abrams 6 cm', resultado_ensayo: '5,1 MPa · Curado con membrana activa', responsable: 'Encargado de Calidad / Jefe Terreno', estado: 'Aprobado ITO (Conforme) ' },
+  { codigo: 'PAC-04', protocolo: 'Protocolo Topográfico de Ejes, Pernos de Anclaje y Verticalidad Columnas Canopy', norma: 'Tolerancia ±3 mm Plomo Estructural', resultado_ensayo: 'Desviación máx. 1,5 mm · Torqueo 100%', responsable: 'Topógrafo / Oficina Técnica', estado: 'Liberado para Montaje (Conforme) ' },
 ];
 
 function exportQualityProtocolsPacCsv() {
@@ -456,7 +453,7 @@ function printQualityProtocolsPacReport() {
     <td>${p.responsable}</td>
     <td><strong>${p.estado}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Dossier de Aseguramiento de Calidad (PAC) y Ensayos de Laboratorio — Obra ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -479,16 +476,15 @@ function printQualityProtocolsPacReport() {
     <div><strong>Administrador de Contrato en Obra</strong><br>Liberación de Partida</div>
     <div><strong>Inspección Técnica de Obra (ITO / MARTHEL)</strong><br>Recepción Conforme Ensayos</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const INTERFERENCIAS_PERMISOS_VIALIDAD = [
-  { codigo: 'INT-01', organismo_servicio: 'Dirección de Vialidad MOP / Concesionaria Ruta 5', tramite_interferencia: 'Permiso de Ocupación de Faja Vial y Empalme de Pistas de Aceleración/Desaceleración', estado_actual: 'Autorizado · Señalética Vial Activa ✓', impacto_plazo: 'Habilita hormigonado de accesos viales' },
-  { codigo: 'INT-02', organismo_servicio: 'Compañía Eléctrica (CGE / Chilquinta / Saesa)', tramite_interferencia: 'Factibilidad de Empalme Definitivo Media/Baja Tensión y Desconexión Línea Aérea', estado_actual: 'En Coordinación con TE1 SEC ✓', impacto_plazo: 'Alimentación provisoria por grupo electrógeno' },
-  { codigo: 'INT-03', organismo_servicio: 'Empresa Sanitaria / SERVIU / Municipalidad (DOM)', tramite_interferencia: 'Permiso de Rotura y Reposición de Veredas (BNUP) y Empalme Agua Potable / Alcantarillado', estado_actual: 'Boleta Garantía SERVIU Vigente ✓', impacto_plazo: 'Sin interferencia en ruta crítica' },
+  { codigo: 'INT-01', organismo_servicio: 'Dirección de Vialidad MOP / Concesionaria Ruta 5', tramite_interferencia: 'Permiso de Ocupación de Faja Vial y Empalme de Pistas de Aceleración/Desaceleración', estado_actual: 'Autorizado · Señalética Vial Activa (Conforme) ', impacto_plazo: 'Habilita hormigonado de accesos viales' },
+  { codigo: 'INT-02', organismo_servicio: 'Compañía Eléctrica (CGE / Chilquinta / Saesa)', tramite_interferencia: 'Factibilidad de Empalme Definitivo Media/Baja Tensión y Desconexión Línea Aérea', estado_actual: 'En Coordinación con TE1 SEC (Conforme) ', impacto_plazo: 'Alimentación provisoria por grupo electrógeno' },
+  { codigo: 'INT-03', organismo_servicio: 'Empresa Sanitaria / SERVIU / Municipalidad (DOM)', tramite_interferencia: 'Permiso de Rotura y Reposición de Veredas (BNUP) y Empalme Agua Potable / Alcantarillado', estado_actual: 'Boleta Garantía SERVIU Vigente (Conforme) ', impacto_plazo: 'Sin interferencia en ruta crítica' },
 ];
 
 function exportInterferencesPermitsCsv() {
@@ -521,7 +517,7 @@ function printInterferencesPermitsReport() {
     <td><strong>${it.estado_actual}</strong></td>
     <td>${it.impacto_plazo}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Matriz de Interferencias de Redes, Vialidad MOP y Permisos BNUP — Obra ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -544,17 +540,16 @@ function printInterferencesPermitsReport() {
     <div><strong>Administrador de Contrato en Obra</strong><br>Constructora Tocal Ltda.</div>
     <div><strong>ITO / Mandante</strong><br>Coordinación Institucional</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const PROTOCOLOS_COMBUSTIBLES_SEC_TC8 = [
-  { codigo: 'COMB-01', sistema: 'Estanques Subterráneos Doble Pared (30 m³ / 50 m³)', prueba_norma: 'Prueba Vacío Intersticial Brinkmann (-15 inHg pre/post grúa) + Anclaje Muertos H.A.', parametro_exigido: 'Sin pérdida de vacío en 24h · Cama gravilla lavada', organismo_ito: 'ITO / Lab. Certificador SEC (CESMEC / DICTUC)', estado: 'Certificado Aprobado ✓' },
-  { codigo: 'COMB-02', sistema: 'Red de Tuberías Flexibles Combustibles (UPP / OPW)', prueba_norma: 'Prueba Neumática Hermeticidad Línea Primaria (50 PSI) y Secundaria (5 PSI)', parametro_exigido: '0% caída de presión en 24h con manómetro calibrado', organismo_ito: 'Instalador Clase CL / ITO Mandante', estado: 'Protocolo Firmado ✓' },
-  { codigo: 'COMB-03', sistema: 'Sumps de Estanques y Dispensadores (Tank / Dispenser Sump)', prueba_norma: 'Prueba Hidrostática de Estanqueidad y Sensores de Líquido', parametro_exigido: 'Nivel de agua constante por 24h post-sellado botas', organismo_ito: 'Encargado Calidad TOCAL / ITO', estado: 'Estanqueidad Validada ✓' },
-  { codigo: 'COMB-04', sistema: 'Telemedición Veeder-Root TLS-450PLUS e Inscripción SEC TC8', prueba_norma: 'Calibración Volumétrica de Estanques y Declaración Combustibles Líquidos DS N° 160', parametro_exigido: 'Folio Inscripción SEC TC8 / CL emitido para puesta en marcha', organismo_ito: 'Superintendencia SEC / Mandante', estado: 'En Trámite Final SEC ⏳' },
+  { codigo: 'COMB-01', sistema: 'Estanques Subterráneos Doble Pared (30 m³ / 50 m³)', prueba_norma: 'Prueba Vacío Intersticial Brinkmann (-15 inHg pre/post grúa) + Anclaje Muertos H.A.', parametro_exigido: 'Sin pérdida de vacío en 24h · Cama gravilla lavada', organismo_ito: 'ITO / Lab. Certificador SEC (CESMEC / DICTUC)', estado: 'Certificado Aprobado (Conforme) ' },
+  { codigo: 'COMB-02', sistema: 'Red de Tuberías Flexibles Combustibles (UPP / OPW)', prueba_norma: 'Prueba Neumática Hermeticidad Línea Primaria (50 PSI) y Secundaria (5 PSI)', parametro_exigido: '0% caída de presión en 24h con manómetro calibrado', organismo_ito: 'Instalador Clase CL / ITO Mandante', estado: 'Protocolo Firmado (Conforme) ' },
+  { codigo: 'COMB-03', sistema: 'Sumps de Estanques y Dispensadores (Tank / Dispenser Sump)', prueba_norma: 'Prueba Hidrostática de Estanqueidad y Sensores de Líquido', parametro_exigido: 'Nivel de agua constante por 24h post-sellado botas', organismo_ito: 'Encargado Calidad TOCAL / ITO', estado: 'Estanqueidad Validada (Conforme) ' },
+  { codigo: 'COMB-04', sistema: 'Telemedición Veeder-Root TLS-450PLUS e Inscripción SEC TC8', prueba_norma: 'Calibración Volumétrica de Estanques y Declaración Combustibles Líquidos DS N° 160', parametro_exigido: 'Folio Inscripción SEC TC8 / CL emitido para puesta en marcha', organismo_ito: 'Superintendencia SEC / Mandante', estado: 'En Trámite Final SEC ' },
 ];
 
 function exportFuelTightnessSecCsv() {
@@ -589,7 +584,7 @@ function printFuelTightnessSecReport() {
     <td>${c.organismo_ito}</td>
     <td><strong>${c.estado}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Protocolos de Hermeticidad de Combustibles Líquidos y Certificación SEC (DS N° 160 / TC8) — Obra ${route.params.obraId}</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -613,16 +608,15 @@ function printFuelTightnessSecReport() {
     <div><strong>Organismo Certificador SEC (TC8 / CL)</strong><br>Inspector Autorizado</div>
     <div><strong>Inspección Técnica de Obra (ITO / Mandante)</strong><br>Recepción Sistema Combustibles</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const PROTOCOLO_MARCHA_BLANCA_Y_LLAVES = [
-  { codigo: 'COM-01', sistema_recinto: 'Consola Telemedición Veeder-Root TLS-450PLUS y Paradas de Emergencia Isla', actividad_traspaso: 'Simulacro de corte general de bombas sumergibles, alarma de sobrellenado y sensor intersticial', receptor_operacion: 'Jefe de Estación / Concesionario + ITO', juego_llaves_manual: '3 Juegos Llaves Tablero Fuerza/Control + Manual Español', estado: 'Capacitado y Firmado ✓' },
-  { codigo: 'COM-02', sistema_recinto: 'Tablero General Eléctrico (TDA / TDF), Grupo Electrógeno y Transferencia Automática (TTA)', actividad_traspaso: 'Prueba en vacío y con carga real de respaldo de emergencia ante corte de red CGE/Saesa', receptor_operacion: 'Personal Mantenimiento Mandante + Concesionario', juego_llaves_manual: 'Llaves Sala Grupo Electrógeno + Esquema Unilineal Plastificado', estado: 'Operativo en Automático ✓' },
-  { codigo: 'COM-03', sistema_recinto: 'Tienda de Conveniencia (Climatización HVAC, Cámaras de Frío, Cortinas y Accesos)', actividad_traspaso: 'Marcha blanca 48 hrs de temperatura, iluminación LED DALI y entrega de llaves maestras', receptor_operacion: 'Administrador Tienda Pronto / Punto / Stop', juego_llaves_manual: 'Llavero Maestro Codificado (24 cilindros) + Garantías Equipos', estado: 'Recepcionado Conforme ✓' },
+  { codigo: 'COM-01', sistema_recinto: 'Consola Telemedición Veeder-Root TLS-450PLUS y Paradas de Emergencia Isla', actividad_traspaso: 'Simulacro de corte general de bombas sumergibles, alarma de sobrellenado y sensor intersticial', receptor_operacion: 'Jefe de Estación / Concesionario + ITO', juego_llaves_manual: '3 Juegos Llaves Tablero Fuerza/Control + Manual Español', estado: 'Capacitado y Firmado (Conforme) ' },
+  { codigo: 'COM-02', sistema_recinto: 'Tablero General Eléctrico (TDA / TDF), Grupo Electrógeno y Transferencia Automática (TTA)', actividad_traspaso: 'Prueba en vacío y con carga real de respaldo de emergencia ante corte de red CGE/Saesa', receptor_operacion: 'Personal Mantenimiento Mandante + Concesionario', juego_llaves_manual: 'Llaves Sala Grupo Electrógeno + Esquema Unilineal Plastificado', estado: 'Operativo en Automático (Conforme) ' },
+  { codigo: 'COM-03', sistema_recinto: 'Tienda de Conveniencia (Climatización HVAC, Cámaras de Frío, Cortinas y Accesos)', actividad_traspaso: 'Marcha blanca 48 hrs de temperatura, iluminación LED DALI y entrega de llaves maestras', receptor_operacion: 'Administrador Tienda Pronto / Punto / Stop', juego_llaves_manual: 'Llavero Maestro Codificado (24 cilindros) + Garantías Equipos', estado: 'Recepcionado Conforme (Conforme) ' },
 ];
 
 function exportCommissioningHandoverCsv() {
@@ -657,7 +651,7 @@ function printCommissioningHandoverReport() {
     <td><strong>${cm.juego_llaves_manual}</strong></td>
     <td><strong>${cm.estado}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Acta de Marcha Blanca, Capacitación Operacional y Entrega de Llaves — Obra ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -680,10 +674,9 @@ function printCommissioningHandoverReport() {
     <div><strong>Jefe de Estación / Concesionario</strong><br>Recepción Conforme de Llaves y Equipos</div>
     <div><strong>Inspección Técnica de Obra (ITO)</strong><br>Habilitación Inicio de Ventas</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 </script>
 
@@ -696,10 +689,10 @@ function printCommissioningHandoverReport() {
       </div>
       <div v-if="data" class="page-actions">
         <button type="button" class="btn btn-ghost btn-sm" @click="printReprogrammingMinute">
-          🖨️ Minuta Reprogramación (.mpp)
+          Minuta Reprogramación (.mpp)
         </button>
         <button type="button" class="btn btn-ghost btn-sm" @click="exportWbsControlCsv">
-          📥 Exportar Hoja Control WBS (CSV)
+          Exportar Hoja Control WBS (CSV)
         </button>
       </div>
     </div>
@@ -816,7 +809,7 @@ function printCommissioningHandoverReport() {
             style="margin-bottom:14px;background:#f8fafc;border:1px solid #cbd5e1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"
           >
             <div>
-              <strong>📐 Hoja de Control WBS (`260911_Avance Fisico Ruta Critica.xlsx`):</strong>
+              <strong>Hoja de Control WBS (`260911_Avance Fisico Ruta Critica.xlsx`):</strong>
               Duración Contractual: <strong>{{ data.hoja_control_wbs.duracion_contractual_dias }} días</strong> ·
               Programado: <strong>{{ data.hoja_control_wbs.programado_pct }}%</strong> vs.
               Real: <strong>{{ data.hoja_control_wbs.real_pct }}%</strong>
@@ -890,10 +883,10 @@ function printCommissioningHandoverReport() {
           <template #actions>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printHhProductivityReport">
-                🖨️ Informe Productividad HH (PDF)
+                Informe Productividad HH (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportHhProductivityCsv">
-                📥 Exportar HH por Frente (CSV)
+                Exportar HH por Frente (CSV)
               </button>
             </div>
           </template>
@@ -931,10 +924,10 @@ function printCommissioningHandoverReport() {
           <template #actions>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printMandanteSuppliesDelayMinute">
-                🖨️ Acta Descargo Plazo Suministros (PDF)
+                Acta Descargo Plazo Suministros (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportMandanteSuppliesCsv">
-                📥 Exportar Suministros Mandante (CSV)
+                Exportar Suministros Mandante (CSV)
               </button>
             </div>
           </template>
@@ -976,10 +969,10 @@ function printCommissioningHandoverReport() {
           <template #actions>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printFuelTightnessSecReport">
-                🖨️ Dossier Combustibles SEC TC8 (PDF)
+                Dossier Combustibles SEC TC8 (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportFuelTightnessSecCsv">
-                📥 Exportar Pruebas Combustibles (CSV)
+                Exportar Pruebas Combustibles (CSV)
               </button>
             </div>
           </template>
@@ -1005,7 +998,7 @@ function printCommissioningHandoverReport() {
                   <td>
                     <span
                       class="badge"
-                      :style="cb.estado.includes('✓') ? 'background:#dcfce7;color:#166534;font-weight:700' : 'background:#fef3c7;color:#b45309;font-weight:700'"
+                      :style="cb.estado.includes(' (Conforme) ') ? 'background:#dcfce7;color:#166534;font-weight:700' : 'background:#fef3c7;color:#b45309;font-weight:700'"
                     >
                       {{ cb.estado }}
                     </span>
@@ -1024,10 +1017,10 @@ function printCommissioningHandoverReport() {
           <template #actions>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printCommissioningHandoverReport">
-                🖨️ Acta Marcha Blanca y Llaves (PDF)
+                Acta Marcha Blanca y Llaves (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportCommissioningHandoverCsv">
-                📥 Exportar Handover (CSV)
+                Exportar Handover (CSV)
               </button>
             </div>
           </template>
@@ -1065,10 +1058,10 @@ function printCommissioningHandoverReport() {
           <template #actions>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printQualityProtocolsPacReport">
-                🖨️ Dossier Calidad PAC / Ensayos (PDF)
+                Dossier Calidad PAC / Ensayos (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportQualityProtocolsPacCsv">
-                📥 Exportar Protocolos PAC (CSV)
+                Exportar Protocolos PAC (CSV)
               </button>
             </div>
           </template>
@@ -1106,10 +1099,10 @@ function printCommissioningHandoverReport() {
           <template #actions>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printInterferencesPermitsReport">
-                🖨️ Acta Permisos Vialidad / Servicios (PDF)
+                Acta Permisos Vialidad / Servicios (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportInterferencesPermitsCsv">
-                📥 Exportar Permisos (CSV)
+                Exportar Permisos (CSV)
               </button>
             </div>
           </template>
@@ -1146,10 +1139,10 @@ function printCommissioningHandoverReport() {
           <template #actions>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printSecMilestonesDossier">
-                🖨️ Imprimir Acta SEC (`TE1 / TC4`)
+                Ver Acta SEC (`TE1 / TC4`) (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportSecMilestonesCsv">
-                📥 Exportar Hoja `FECHAS` (CSV)
+                Exportar Hoja `FECHAS` (CSV)
               </button>
             </div>
           </template>
@@ -1367,7 +1360,7 @@ function printCommissioningHandoverReport() {
                 class="btn btn-ghost btn-sm"
                 @click="exportCurveWeeklyPointsCsv(c)"
               >
-                📥 Exportar Serie Semanal de esta Curva S (CSV)
+                Exportar Serie Semanal de esta Curva S (CSV)
               </button>
             </template>
             <div class="tbl-wrap">

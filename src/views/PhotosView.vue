@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
 import { useRoute } from 'vue-router';
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
@@ -95,7 +96,7 @@ async function flagPhotoForMondayReview(photo) {
     ? `Revisar en terreno: ${photo.caption}`
     : `Verificar frente ${photo.sector || photo.etiqueta} en reunión de lunes`;
   const observacion = window.prompt(
-    '📌 Marcar fotografía para revisión de Gerencia / Terreno (Reunión de Lunes):\nIngresa la observación o tarea para el Administrador de Obra:',
+    'Marcar fotografía para revisión de Gerencia / Terreno (Reunión de Lunes):\nIngresa la observación o tarea para el Administrador de Obra:',
     defaultNote
   );
   if (!observacion || !observacion.trim()) return;
@@ -109,7 +110,7 @@ async function flagPhotoForMondayReview(photo) {
       observacion: observacion.trim(),
       storage_path: photo.storage_path || '',
     });
-    notice('📌 Fotografía marcada en la Bitácora de Reunión de Lunes y Compromisos de Terreno.');
+    notice('Fotografía marcada en la Bitácora de Reunión de Lunes y Compromisos de Terreno.');
     await load();
   } catch (e) {
     error.value = e.message;
@@ -136,11 +137,11 @@ function printPhotosFrontDossier() {
   const cardsHtml = photosList.value.slice(0, 24).map(p => `<div class="card">
     <img src="${api.file(p.storage_path)}" alt="${p.caption || 'Foto'}" />
     <div class="meta">
-      <strong>${p.sector || p.etiqueta}</strong> · ${p.fecha || ''}${flaggedPhotoIds.value.has(String(p.id)) ? ' · <span style="color:#dc2626">[📌 ALERTA LUNES]</span>' : ''}
+      <strong>${p.sector || p.etiqueta}</strong> · ${p.fecha || ''}${flaggedPhotoIds.value.has(String(p.id)) ? ' · <span style="color:#dc2626">[ALERTA LUNES]</span>' : ''}
       <div>${p.caption || 'Registro visual de avance en terreno'}</div>
     </div>
   </div>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Dossier Fotográfico de Obra — ${frontTitle}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 24px; font-size: 11.5px; }
@@ -154,10 +155,9 @@ function printPhotosFrontDossier() {
   <h1>CONSTRUCTORA TOCAL LTDA. · DOSSIER FOTOGRÁFICO POR FRENTE CONSTRUCTIVO</h1>
   <div class="sub">Obra: ${route.params.obraId} · Frente Seleccionado: <strong>${frontTitle}</strong> (${photosList.value.length} fotografías) · Fecha Emisión: ${new Date().toLocaleDateString('es-CL')}</div>
   <div class="grid">${cardsHtml}</div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function exportPhotosInventoryCsv() {
@@ -280,10 +280,10 @@ onBeforeUnmount(clearPreviews);
       </div>
       <div v-if="photosList.length" class="page-actions">
         <button type="button" class="btn btn-ghost btn-sm" @click="printPhotosFrontDossier">
-          🖨️ Imprimir Dossier del Frente Activo ({{ photosList.length }})
+          Ver Dossier del Frente Activo (PDF) ({{ photosList.length }})
         </button>
         <button type="button" class="btn btn-ghost btn-sm" @click="exportPhotosInventoryCsv">
-          📥 Exportar Inventario Fotográfico (CSV)
+          Exportar Inventario Fotográfico (CSV)
         </button>
       </div>
     </div>
@@ -382,7 +382,7 @@ onBeforeUnmount(clearPreviews);
       <div class="card" style="padding:12px 16px;background:#f8fafc;border:1px solid #e2e8f0">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
           <strong style="font-size:0.8rem;color:#0f172a">
-            🏗️ Frentes Constructivos de Informe Semanal (EDS COPEC / Aramco / Strip Center)
+            Frentes Constructivos de Informe Semanal (EDS COPEC / Aramco / Strip Center)
           </strong>
           <small class="muted" style="font-size:0.74rem">
             Estructura estándar de capítulos fotográficos TOCAL + Marcación rápida para Reunión de Lunes
@@ -446,7 +446,7 @@ onBeforeUnmount(clearPreviews);
             class="badge"
             style="position:absolute;top:10px;right:10px;background:#dc2626;color:#fff;border:none;font-weight:700"
           >
-            📌 Alerta Lunes
+            Alerta Lunes
           </span>
         </div>
         <div style="padding:14px 16px">
@@ -463,7 +463,7 @@ onBeforeUnmount(clearPreviews);
               :disabled="flaggingPhotoId === photo.id"
               @click="flagPhotoForMondayReview(photo)"
             >
-              📌 {{ flaggedPhotoIds.has(String(photo.id)) ? 'Nueva Alerta Lunes' : 'Alerta Lunes' }}
+              {{ flaggedPhotoIds.has(String(photo.id)) ? 'Nueva Alerta Lunes' : 'Alerta Lunes' }}
             </button>
           </div>
         </div>

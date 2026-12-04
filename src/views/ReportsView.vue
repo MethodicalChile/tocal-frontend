@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { ref, computed, watch } from 'vue';
 import { useRoute, useRouter, RouterLink } from 'vue-router';
 import { Download, FileText } from 'lucide-vue-next';
@@ -126,7 +127,7 @@ function printWeeklyReportsLog() {
     <td><strong>${r.visacion_label || '1/3 Elaborado Obra'}</strong></td>
     <td style="text-align:center">${r.photo_count || 0}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Registro Histórico de Informes Semanales y Visación Methodical — Obra ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 11.5px; }
@@ -149,17 +150,16 @@ function printWeeklyReportsLog() {
     <div><strong>2. Revisa: Oficina Técnica</strong><br>Control Curva S y EDP</div>
     <div><strong>3. Aprueba: Gerencia de Proyectos</strong><br>Gonzalo Castillo</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const SLA_CICLO_SEMANAL_INFORMES = [
-  { etapa: '1. Corte Técnico de Terreno (Jueves 18:00 hrs)', responsable: 'Administrador de Obra + Jefe de Terreno', entregable: 'Avance físico WBS, dotación propia/EE.CC. y 6 fotos georreferenciadas por frente', sla_objetivo: 'Jueves 18:00 hrs', cumplimiento: 'En Plazo ✓' },
-  { etapa: '2. Visación Methodical 3/3 (Viernes 12:00 hrs)', responsable: 'Oficina Técnica + Prevención APR + Gerencia Proyectos', entregable: 'Revisión de Curva S, Anexo 2 S11 (HH sin accidentes), RDI y estados de pago', sla_objetivo: 'Viernes 12:00 hrs', cumplimiento: '3/3 Visado ✓' },
-  { etapa: '3. Despacho Transmittal Oficial a ITO / Mandante (Viernes 17:00 hrs)', responsable: 'Administrador de Contrato / Oficina Técnica', entregable: 'Informe Semanal PDF Oficial + Carta Conductora (Transmittal ITO)', sla_objetivo: 'Viernes 17:00 hrs', cumplimiento: 'Enviado a ITO ✓' },
-  { etapa: '4. Mesa de Operaciones de Lunes (Lunes 08:30 hrs)', responsable: 'Gerencia de Proyectos (Gonzalo Castillo)', entregable: 'Sábana Ejecutiva A3 («Una pura papeleta») + Marcado de fotos para visita a terreno', sla_objetivo: 'Lunes 08:30 hrs', cumplimiento: 'Ciclo Cerrado ✓' },
+  { etapa: '1. Corte Técnico de Terreno (Jueves 18:00 hrs)', responsable: 'Administrador de Obra + Jefe de Terreno', entregable: 'Avance físico WBS, dotación propia/EE.CC. y 6 fotos georreferenciadas por frente', sla_objetivo: 'Jueves 18:00 hrs', cumplimiento: 'En Plazo (Conforme) ' },
+  { etapa: '2. Visación Methodical 3/3 (Viernes 12:00 hrs)', responsable: 'Oficina Técnica + Prevención APR + Gerencia Proyectos', entregable: 'Revisión de Curva S, Anexo 2 S11 (HH sin accidentes), RDI y estados de pago', sla_objetivo: 'Viernes 12:00 hrs', cumplimiento: '3/3 Visado (Conforme) ' },
+  { etapa: '3. Despacho Transmittal Oficial a ITO / Mandante (Viernes 17:00 hrs)', responsable: 'Administrador de Contrato / Oficina Técnica', entregable: 'Informe Semanal PDF Oficial + Carta Conductora (Transmittal ITO)', sla_objetivo: 'Viernes 17:00 hrs', cumplimiento: 'Enviado a ITO (Conforme) ' },
+  { etapa: '4. Mesa de Operaciones de Lunes (Lunes 08:30 hrs)', responsable: 'Gerencia de Proyectos (Gonzalo Castillo)', entregable: 'Sábana Ejecutiva A3 («Una pura papeleta») + Marcado de fotos para visita a terreno', sla_objetivo: 'Lunes 08:30 hrs', cumplimiento: 'Ciclo Cerrado (Conforme) ' },
 ];
 
 function printReportSlaCadenceSheet() {
@@ -172,7 +172,7 @@ function printReportSlaCadenceSheet() {
     <td><code>${s.sla_objetivo}</code></td>
     <td><strong>${s.cumplimiento}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Protocolo de SLA y Cadencia Semanal de Informes — Obra ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -188,10 +188,9 @@ function printReportSlaCadenceSheet() {
     <thead><tr><th>Etapa del Ciclo Semanal</th><th>Responsable</th><th>Contenido Auditado</th><th>Horario Tope SLA</th><th>Estado</th></tr></thead>
     <tbody>${rowsHtml}</tbody>
   </table>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 </script>
 
@@ -252,10 +251,10 @@ function printReportSlaCadenceSheet() {
       <template #actions>
         <div v-if="reportsList.length" style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" class="btn btn-ghost btn-sm" @click="printWeeklyReportsLog">
-            🖨️ Imprimir Bitácora Informes (PDF)
+            Ver Bitácora Informes (PDF)
           </button>
           <button type="button" class="btn btn-ghost btn-sm" @click="exportWeeklyReportsCsv">
-            📥 Exportar Informes (CSV)
+            Exportar Informes (CSV)
           </button>
         </div>
       </template>
@@ -330,7 +329,7 @@ function printReportSlaCadenceSheet() {
                     :to="obraPath(route.params.obraId, 'informes') + '/' + r.id + '?tab=a3'"
                     title="Abrir Sábana Ejecutiva A3 de 1 Hoja («Una pura papeleta»)"
                   >
-                    📐 Sábana A3
+                    Sábana A3
                   </RouterLink>
                   <RouterLink class="btn btn-sm" :to="obraPath(route.params.obraId, 'informes') + '/' + r.id">
                     <FileText :size="14" /> Abrir
@@ -355,7 +354,7 @@ function printReportSlaCadenceSheet() {
     >
       <template #actions>
         <button type="button" class="btn btn-ghost btn-sm" @click="printReportSlaCadenceSheet">
-          🖨️ Protocolo SLA Semanal (PDF)
+          Protocolo SLA Semanal (PDF)
         </button>
       </template>
       <div class="tbl-wrap">

@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { ref, computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { FileSpreadsheet, Upload } from 'lucide-vue-next';
@@ -50,7 +51,7 @@ function printSalesImportSpecGuide() {
     <td><code>${c.ejemplo}</code></td>
     <td>${c.regla}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Especificación Técnica Hoja BD — Importación Libro de Ventas TOCAL</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -66,10 +67,9 @@ function printSalesImportSpecGuide() {
     <thead><tr><th>Columna Excel</th><th>Campo en Hoja BD</th><th>Ejemplo Real TOCAL</th><th>Regla de Validación Tributaria</th></tr></thead>
     <tbody>${rowsHtml}</tbody>
   </table>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const parsedRowErrors = computed(() => {
@@ -213,7 +213,7 @@ async function upload() {
     >
       <template #actions>
         <button type="button" class="btn btn-ghost btn-sm" @click="printSalesImportSpecGuide">
-          🖨️ Imprimir Guía Hoja BD (PDF)
+          Ver Guía Hoja BD (PDF)
         </button>
       </template>
       <div class="tbl-wrap">

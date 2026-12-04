@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { ref, computed, watch } from 'vue';
 import { useRoute, RouterLink } from 'vue-router';
 import {
@@ -82,7 +83,7 @@ function printBacklogAndRetentionsReport() {
     <td style="text-align:right"><strong>UF ${num(ob.saldo_por_facturar_uf)}</strong></td>
     <td style="text-align:right">${ob.pct_facturado}%</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Informe Ejecutivo de Cartera Comercial, Backlog y Fondo de Retenciones 5% — TOCAL</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -106,10 +107,9 @@ function printBacklogAndRetentionsReport() {
     <div><strong>Subgerencia Administración y Finanzas</strong><br>Liberación Garantías y Retenciones 5%</div>
     <div><strong>Gerencia General TOCAL</strong><br>Don Julio Robert Maturana · Directorio</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const BOLETAS_GARANTIA_POLIZAS = [
@@ -156,7 +156,7 @@ function printGuaranteeBondsReport() {
     <td>${b.hito_devolucion}</td>
     <td><strong>${b.estado}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Control de Boletas de Garantía Bancarias y Pólizas en UF — Constructora Tocal Ltda.</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -180,15 +180,14 @@ function printGuaranteeBondsReport() {
     <div><strong>Gerencia de Proyectos TOCAL</strong><br>Gonzalo Castillo · Actas de Recepción</div>
     <div><strong>Representante Legal Empleador</strong><br>Don Julio Robert Maturana</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const CICLO_COBRO_DSO_MANDANTES = [
-  { mandante: 'COPEC S.A.', rubro: 'Estaciones de Servicio (EDS)', dias_aprobacion_ito: '5 días hábiles', dias_emision_hes_oc: '3 días hábiles', dias_pago_factura_sii: '18 días corridos', dso_total_dias: '26 días (Óptimo Ley 21.131 ✓)', riesgo_credito: 'AAA · Sin Mora' },
-  { mandante: 'ESMAX DISTRIBUCIÓN SPA (ARAMCO)', rubro: 'Estaciones de Servicio (EDS)', dias_aprobacion_ito: '6 días hábiles', dias_emision_hes_oc: '4 días hábiles', dias_pago_factura_sii: '20 días corridos', dso_total_dias: '30 días (En Plazo Legal ✓)', riesgo_credito: 'AAA · Sin Mora' },
+  { mandante: 'COPEC S.A.', rubro: 'Estaciones de Servicio (EDS)', dias_aprobacion_ito: '5 días hábiles', dias_emision_hes_oc: '3 días hábiles', dias_pago_factura_sii: '18 días corridos', dso_total_dias: '26 días (Óptimo Ley 21.131 (Conforme) )', riesgo_credito: 'AAA · Sin Mora' },
+  { mandante: 'ESMAX DISTRIBUCIÓN SPA (ARAMCO)', rubro: 'Estaciones de Servicio (EDS)', dias_aprobacion_ito: '6 días hábiles', dias_emision_hes_oc: '4 días hábiles', dias_pago_factura_sii: '20 días corridos', dso_total_dias: '30 días (En Plazo Legal (Conforme) )', riesgo_credito: 'AAA · Sin Mora' },
   { mandante: 'Inmobiliarias Comerciales / Strip Centers', rubro: 'Retail y Habilitación Comercial', dias_aprobacion_ito: '7 días hábiles', dias_emision_hes_oc: '4 días hábiles', dias_pago_factura_sii: '22 días corridos', dso_total_dias: '33 días (Controlado)', riesgo_credito: 'AA · Con Garantía' },
 ];
 
@@ -225,7 +224,7 @@ function printDsoByMandanteReport() {
     <td><strong>${d.dso_total_dias}</strong></td>
     <td>${d.riesgo_credito}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Velocidad de Conversión de Avance a Caja (Ciclo DSO por Mandante) — TOCAL</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -241,10 +240,9 @@ function printDsoByMandanteReport() {
     <thead><tr><th>Mandante / Rubro</th><th style="text-align:center">Revisión ITO</th><th style="text-align:center">Emisión HES/OC</th><th style="text-align:center">Pago Factura SII</th><th>Ciclo Total (DSO)</th><th>Solvencia</th></tr></thead>
     <tbody>${rowsHtml}</tbody>
   </table>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function moneyVal(obj) {
@@ -254,7 +252,7 @@ function moneyVal(obj) {
 }
 
 const PIPELINE_LICITACIONES_OFICINA_TECNICA = [
-  { codigo_lic: 'LIC-2026-08', proyecto_licitacion: 'Remodelación Integral EDS Copec Ruta 5 Sur — San Carlos', mandante: 'COPEC S.A.', monto_oferta_uf: 14850, costo_directo_78_uf: 11583, gg_9_uf: 1336.5, utilidad_13_uf: 1930.5, etapa_funnel: 'Adjudicada · En Traspaso a Ppto. Objetivo Ondac ✓' },
+  { codigo_lic: 'LIC-2026-08', proyecto_licitacion: 'Remodelación Integral EDS Copec Ruta 5 Sur — San Carlos', mandante: 'COPEC S.A.', monto_oferta_uf: 14850, costo_directo_78_uf: 11583, gg_9_uf: 1336.5, utilidad_13_uf: 1930.5, etapa_funnel: 'Adjudicada · En Traspaso a Ppto. Objetivo Ondac (Conforme) ' },
   { codigo_lic: 'LIC-2026-09', proyecto_licitacion: 'Construcción Nueva EDS Aramco + Tienda Stop — Los Ángeles', mandante: 'Esmax Red / Aramco', monto_oferta_uf: 19200, costo_directo_78_uf: 14976, gg_9_uf: 1728, utilidad_13_uf: 2496, etapa_funnel: 'Oferta Económica Presentada · Evaluación Mandante' },
   { codigo_lic: 'LIC-2026-10', proyecto_licitacion: 'Normalización Tanques Doble Pared y Marquesina Shell — Curicó', mandante: 'ENEX S.A.', monto_oferta_uf: 11400, costo_directo_78_uf: 8892, gg_9_uf: 1026, utilidad_13_uf: 1482, etapa_funnel: 'En Estudio Cubicaciones y Serie Consultas Oficina Técnica' },
 ];
@@ -294,7 +292,7 @@ function printTendersPipelineReport() {
     <td style="text-align:right;color:#166534;font-weight:700">UF ${l.utilidad_13_uf.toLocaleString('es-CL')}</td>
     <td><strong>${l.etapa_funnel}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Comité de Licitaciones, Estudio de Propuestas y Traspaso a Ondac — Constructora Tocal Ltda.</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -318,10 +316,9 @@ function printTendersPipelineReport() {
     <div><strong>Gerente de Proyectos TOCAL</strong><br>Gonzalo Castillo</div>
     <div><strong>Gerente General TOCAL</strong><br>Don Julio Robert Maturana</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 async function load() {
@@ -417,7 +414,7 @@ watch(() => [route.path, year.value, rubro.value], load, { immediate: true });
 
     <template v-if="data">
       <!-- FILA 1: KPIS PRINCIPALES (FACTURADO, MISMO PERIODO ANTERIOR, PROYECCIÓN ANUAL) -->
-      <div class="exec-kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr))">
+      <div class="exec-kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr))">
         <StatTile
           :label="`Facturado ${data.year}`"
           :value="moneyVal(ov.total)"
@@ -667,10 +664,10 @@ watch(() => [route.path, year.value, rubro.value], load, { immediate: true });
         <template #actions>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printBacklogAndRetentionsReport">
-              🖨️ Informe Cartera y Retenciones 5% (PDF)
+              Informe Cartera y Retenciones 5% (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportBacklogComercialCsv">
-              📥 Exportar Backlog y Retenciones (CSV)
+              Exportar Backlog y Retenciones (CSV)
             </button>
           </div>
         </template>
@@ -746,10 +743,10 @@ watch(() => [route.path, year.value, rubro.value], load, { immediate: true });
         <template #actions>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printGuaranteeBondsReport">
-              🖨️ Informe Boletas de Garantía (PDF)
+              Informe Boletas de Garantía (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportGuaranteeBondsCsv">
-              📥 Exportar Garantías (CSV)
+              Exportar Garantías (CSV)
             </button>
           </div>
         </template>
@@ -789,10 +786,10 @@ watch(() => [route.path, year.value, rubro.value], load, { immediate: true });
         <template #actions>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printDsoByMandanteReport">
-              🖨️ Informe Ciclo DSO Mandantes (PDF)
+              Informe Ciclo DSO Mandantes (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportDsoByMandanteCsv">
-              📥 Exportar DSO (CSV)
+              Exportar DSO (CSV)
             </button>
           </div>
         </template>
@@ -830,10 +827,10 @@ watch(() => [route.path, year.value, rubro.value], load, { immediate: true });
         <template #actions>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printTendersPipelineReport">
-              🖨️ Acta Comité Licitaciones (PDF)
+              Acta Comité Licitaciones (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportTendersPipelineCsv">
-              📥 Exportar Pipeline (CSV)
+              Exportar Pipeline (CSV)
             </button>
           </div>
         </template>
@@ -861,7 +858,7 @@ watch(() => [route.path, year.value, rubro.value], load, { immediate: true });
                 <td>
                   <span
                     class="badge"
-                    :style="lic.etapa_funnel.includes('✓') ? 'background:#dcfce7;color:#166534;font-weight:700' : 'background:#e0f2fe;color:#0369a1;font-weight:700'"
+                    :style="lic.etapa_funnel.includes(' (Conforme) ') ? 'background:#dcfce7;color:#166534;font-weight:700' : 'background:#e0f2fe;color:#0369a1;font-weight:700'"
                   >
                     {{ lic.etapa_funnel }}
                   </span>

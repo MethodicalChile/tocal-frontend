@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { ref, watch, computed } from 'vue';
 import { useRoute, useRouter, RouterLink } from 'vue-router';
 import { api } from '../lib/api';
@@ -182,7 +183,7 @@ function printEdpCoverSheet() {
       <td style="text-align:right">$ ${clp.toLocaleString('es-CL')}</td>
     </tr>`;
   }).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Carátula Oficial Estado de Pago — Obra ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -210,10 +211,9 @@ function printEdpCoverSheet() {
     <div><strong>Inspección Técnica de Obra (ITO / MARTHEL)</strong><br>Revisión y V°B° Avance Físico-Financiero</div>
     <div><strong>Jefe de Proyecto Mandante</strong><br>Autorización Emisión Factura + F30-1</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const edpCashFlowSummary = computed(() => {
@@ -265,7 +265,7 @@ function printEdpCashFlowConciliation() {
       <td style="text-align:right"><strong>$ ${cajaClp.toLocaleString('es-CL')}</strong></td>
     </tr>`;
   }).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Conciliación de Flujo de Caja Líquido EDP — Obra ${route.params.obraId}</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -293,16 +293,15 @@ function printEdpCashFlowConciliation() {
     <div><strong>Subgerencia Administración y Finanzas</strong><br>Tesorería y Conciliación Bancaria</div>
     <div><strong>Gerencia de Proyectos TOCAL</strong><br>Gonzalo Castillo · Control de Caja</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const RENDICIONES_CAJA_CHICA_VIATICOS = [
-  { folio: 'CC-2501', fecha: '2026-11-18', categoria: 'Alojamiento y Pensión Cuadrilla Desplazada', glosa: 'Arriendo casa habitación y pensión alimenticia cuadrilla Linares en faena', respaldo_dte: 'Factura Electrónica N° 842', monto_clp: 680000, estado: 'Rendido en Ondac ✓' },
-  { folio: 'CC-2502', fecha: '2026-11-20', categoria: 'Peajes Ruta 5 y Combustible Camionetas Obra', glosa: 'Traslado de personal, herramientas y muestras de laboratorio (TAG / Copec TCE)', respaldo_dte: 'Factura / Boleta N° 1920', monto_clp: 245000, estado: 'Rendido en Ondac ✓' },
-  { folio: 'CC-2503', fecha: '2026-11-22', categoria: 'Insumos Urgentes Bodega y Agua Purificada DS 594', glosa: 'Recarga 25 bidones 20L agua potable faena, discos de corte y cinta código color mensual', respaldo_dte: 'Factura Ferretería N° 4110', monto_clp: 168000, estado: 'Aprobado por Adm. Obra ✓' },
+  { folio: 'CC-2501', fecha: '2026-11-18', categoria: 'Alojamiento y Pensión Cuadrilla Desplazada', glosa: 'Arriendo casa habitación y pensión alimenticia cuadrilla Linares en faena', respaldo_dte: 'Factura Electrónica N° 842', monto_clp: 680000, estado: 'Rendido en Ondac (Conforme) ' },
+  { folio: 'CC-2502', fecha: '2026-11-20', categoria: 'Peajes Ruta 5 y Combustible Camionetas Obra', glosa: 'Traslado de personal, herramientas y muestras de laboratorio (TAG / Copec TCE)', respaldo_dte: 'Factura / Boleta N° 1920', monto_clp: 245000, estado: 'Rendido en Ondac (Conforme) ' },
+  { folio: 'CC-2503', fecha: '2026-11-22', categoria: 'Insumos Urgentes Bodega y Agua Purificada DS 594', glosa: 'Recarga 25 bidones 20L agua potable faena, discos de corte y cinta código color mensual', respaldo_dte: 'Factura Ferretería N° 4110', monto_clp: 168000, estado: 'Aprobado por Adm. Obra (Conforme) ' },
 ];
 
 function exportPettyCashAndViaticosCsv() {
@@ -339,7 +338,7 @@ function printPettyCashRendicionSheet() {
     <td style="text-align:right"><strong>$ ${r.monto_clp.toLocaleString('es-CL')}</strong></td>
     <td>${r.estado}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Carátula de Rendición de Fondo Fijo / Caja Chica y Viáticos — Obra ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -362,10 +361,9 @@ function printPettyCashRendicionSheet() {
     <div><strong>Administrador de Contrato en Obra</strong><br>Aprobación de Gasto de Faena</div>
     <div><strong>Contabilidad Casa Matriz Linares</strong><br>Imputación Ondac y Reposición Fondo</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function printExtrasMinuteSheet() {
@@ -382,7 +380,7 @@ function printExtrasMinuteSheet() {
     <td style="text-align:right">${Number(r.monto_uf || 0).toLocaleString('es-CL', { minimumFractionDigits: 2 })} UF</td>
     <td style="text-align:right"><strong>${Number(r.monto_aprobado_uf ?? r.monto_uf ?? 0).toLocaleString('es-CL', { minimumFractionDigits: 2 })} UF</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Minuta de Obras Adicionales y Disminuciones — Obra ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -405,10 +403,9 @@ function printExtrasMinuteSheet() {
     <div><strong>Administrador de Contrato en Obra</strong><br>Gestión Comercial en Terreno</div>
     <div><strong>Inspección Técnica de Obra (ITO / Mandante)</strong><br>V°B° Técnico y Emisión OC</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const extrasFinancialAndScheduleImpact = computed(() => {
@@ -440,7 +437,7 @@ function printExtrasScheduleClaimMinute() {
   if (!ex) return;
   const win = window.open('', '_blank', 'width=900,height=820');
   if (!win) return;
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Minuta de Impacto en Plazo y Mayores Gastos Generales por Adicionales — Obra ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -464,10 +461,9 @@ function printExtrasScheduleClaimMinute() {
     <div><strong>Gerente de Proyectos TOCAL</strong><br>Gonzalo Castillo</div>
     <div><strong>Inspección Técnica de Obra (ITO / Mandante)</strong><br>Recepción para Anexo de Contrato</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const advanceAmortizationSchedule = computed(() => {
@@ -539,7 +535,7 @@ function printAdvanceAmortizationReport() {
     <td style="text-align:right">UF ${it.accumulatedAmortizedUf.toLocaleString('es-CL', { minimumFractionDigits: 2 })}</td>
     <td style="text-align:right;font-weight:700;color:#166534">UF ${it.pendingBalanceUf.toLocaleString('es-CL', { minimumFractionDigits: 2 })}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Cartola de Amortización de Anticipo Contractual y Liberación de Garantía — Obra ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -562,10 +558,9 @@ function printAdvanceAmortizationReport() {
     <div><strong>Subgerencia Administración y Finanzas</strong><br>Control de Boletas de Garantía</div>
     <div><strong>Inspección Técnica de Obra (ITO / Mandante)</strong><br>Conciliación Financiera EDP</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function printRdiMatrixSheet() {
@@ -585,7 +580,7 @@ function printRdiMatrixSheet() {
     <td style="text-align:center">${r.days_open ?? '—'}d</td>
     <td>${r.fecha_respuesta || 'Pendiente'}<br><small>${r.respondida_por || r.responsable || ''}</small></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Matriz Oficial P/R/I de RDI — Obra ${route.params.obraId}</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -609,10 +604,9 @@ function printRdiMatrixSheet() {
     <div><strong>Administrador de Contrato en Obra</strong><br>Control de Impacto en Ruta Crítica</div>
     <div><strong>ITO / Proyectista Mandante</strong><br>Recepción de Consultas Técnicas</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const rdiEconomicImpactSummary = computed(() => {
@@ -636,7 +630,7 @@ function printRdiToExtraTraceabilityMinute() {
   if (!s) return;
   const win = window.open('', '_blank', 'width=900,height=800');
   if (!win) return;
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Minuta de Trazabilidad RDI a Obras Adicionales (MO) y SLA 10 Días — Obra ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -653,10 +647,9 @@ function printRdiToExtraTraceabilityMinute() {
     <tr><th>RDI con SLA > 10 Días Corridos Vencido</th><td><strong>${s.conSlaVencido} RDI</strong></td><th>RDI que Originan Modificación de Obra (MO)</th><td><strong>${s.derivadasEnAdicionalMo} RDI vinculadas a Adicionales UF</strong></td></tr>
     <tr><th>Resguardo de Plazo Contractual</th><td colspan="3"><strong>+${s.resguardoPlazoDias} días de holgura técnica acreditada por demora de respuesta de proyectistas</strong></td></tr>
   </table>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 </script>
 
@@ -676,7 +669,7 @@ function printRdiToExtraTraceabilityMinute() {
           class="btn btn-ghost"
           @click="printEdpCoverSheet"
         >
-          🖨️ Carátula EDP (ITO)
+          Carátula EDP (ITO)
         </button>
         <button
           v-if="!editing && module === 'adicionales' && data?.results?.length"
@@ -684,7 +677,7 @@ function printRdiToExtraTraceabilityMinute() {
           class="btn btn-ghost"
           @click="printExtrasMinuteSheet"
         >
-          🖨️ Minuta Adicionales (ITO)
+          Minuta Adicionales (ITO)
         </button>
         <button
           v-if="!editing && module === 'rdi' && filteredRdiResults.length"
@@ -692,7 +685,7 @@ function printRdiToExtraTraceabilityMinute() {
           class="btn btn-ghost"
           @click="printRdiMatrixSheet"
         >
-          🖨️ Matriz RDI P/R/I (ITO)
+          Matriz RDI P/R/I (ITO)
         </button>
         <button
           v-if="!editing && data?.results?.length"
@@ -700,7 +693,7 @@ function printRdiToExtraTraceabilityMinute() {
           class="btn btn-ghost"
           @click="exportRecordsCsv"
         >
-          📥 Exportar CSV
+          Exportar CSV
         </button>
         <RouterLink
           v-if="!editing && data?.editable && module !== 'actividad'"
@@ -802,7 +795,7 @@ function printRdiToExtraTraceabilityMinute() {
       >
         <template #actions>
           <button type="button" class="btn btn-ghost btn-sm" @click="printEdpCashFlowConciliation">
-            🖨️ Conciliación Flujo Caja EDP (PDF)
+            Conciliación Flujo Caja EDP (PDF)
           </button>
         </template>
         <div class="stat-grid cols-4">
@@ -841,10 +834,10 @@ function printRdiToExtraTraceabilityMinute() {
         <template #actions>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printPettyCashRendicionSheet">
-              🖨️ Carátula Rendición Caja Chica (PDF)
+              Carátula Rendición Caja Chica (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportPettyCashAndViaticosCsv">
-              📥 Exportar Caja Chica (CSV)
+              Exportar Caja Chica (CSV)
             </button>
           </div>
         </template>
@@ -883,10 +876,10 @@ function printRdiToExtraTraceabilityMinute() {
         <template #actions>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printAdvanceAmortizationReport">
-              🖨️ Cartola Anticipo (PDF)
+              Cartola Anticipo (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportAdvanceAmortizationCsv">
-              📥 Exportar Amortización (CSV)
+              Exportar Amortización (CSV)
             </button>
           </div>
         </template>
@@ -910,7 +903,7 @@ function printRdiToExtraTraceabilityMinute() {
           />
           <StatTile
             label="Estado Boleta por Anticipo"
-            :value="advanceAmortizationSchedule.remainingAdvanceUf <= 0 ? 'Liberable Hoy ✓' : 'Vigente en Custodia'"
+            :value="advanceAmortizationSchedule.remainingAdvanceUf <= 0 ? 'Liberable Hoy (Conforme) ' : 'Vigente en Custodia'"
             hint="Se rescata al llegar saldo a UF 0,0"
             focal
           />
@@ -925,7 +918,7 @@ function printRdiToExtraTraceabilityMinute() {
       >
         <template #actions>
           <button type="button" class="btn btn-ghost btn-sm" @click="printExtrasScheduleClaimMinute">
-            🖨️ Minuta Aumento Plazo y GG por Adicionales (PDF)
+            Minuta Aumento Plazo y GG por Adicionales (PDF)
           </button>
         </template>
         <div class="stat-grid cols-4">
@@ -962,7 +955,7 @@ function printRdiToExtraTraceabilityMinute() {
       >
         <template #actions>
           <button type="button" class="btn btn-ghost btn-sm" @click="printRdiToExtraTraceabilityMinute">
-            🖨️ Minuta Trazabilidad RDI → MO (PDF)
+            Minuta Trazabilidad RDI → MO (PDF)
           </button>
         </template>
         <div class="stat-grid cols-4">

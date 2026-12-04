@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { documentsApi } from '../services/documentsApi';
 
@@ -312,7 +313,7 @@ function printWorkerFolderCoverSheet() {
   const day1Rows = CARPETA_DIA_1_S11.value.map(c => `<tr>
     <td><code>Ítem ${c.code} S11</code></td>
     <td><strong>${c.label}</strong></td>
-    <td><strong>${c.cumple ? '✓ APROBADO VIGENTE' : c.pendiente ? 'En revisión' : 'Pendiente'}</strong></td>
+    <td><strong>${c.cumple ? ' (Conforme) APROBADO VIGENTE' : c.pendiente ? 'En revisión' : 'Pendiente'}</strong></td>
   </tr>`).join('');
   const docRows = docs.value.map((d, idx) => `<tr>
     <td style="text-align:center">${idx + 1}</td>
@@ -322,7 +323,7 @@ function printWorkerFolderCoverSheet() {
     <td>${formatDate(d.fecha_vencimiento)}</td>
     <td><strong>${statusLabel(d)}</strong></td>
   </tr>`).join('') || '<tr><td colspan="6">Sin documentos cargados</td></tr>';
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Carátula e Índice de Carpeta Física / Digital S11 — Trabajador #${props.trabajadorId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -351,10 +352,9 @@ function printWorkerFolderCoverSheet() {
     <div><strong>Experto en Prevención de Obra (APR)</strong><br>Revisión S11 / DS 44</div>
     <div><strong>RR.HH. Casa Matriz Linares</strong><br>Validación Central</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 </script>
 
@@ -367,10 +367,10 @@ function printWorkerFolderCoverSheet() {
       </div>
       <div v-if="canRead" style="display:flex;gap:8px;flex-wrap:wrap">
         <button type="button" class="btn btn-ghost btn-sm" @click="printWorkerFolderCoverSheet">
-          🖨️ Imprimir Carátula Carpeta S11 (PDF)
+          Ver Carátula Carpeta S11 (PDF)
         </button>
         <button v-if="docs.length" type="button" class="btn btn-ghost btn-sm" @click="exportWorkerDocsIndexCsv">
-          📥 Exportar Índice Documental (CSV)
+          Exportar Índice Documental (CSV)
         </button>
       </div>
     </div>
@@ -385,7 +385,7 @@ function printWorkerFolderCoverSheet() {
         <div style="padding:12px 14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
             <strong style="font-size:12.5px;color:#0f172a">
-              🛡️ Verificador de Carpeta Mínima de Ingreso «Día 1 en Terreno» (5 Ítems Troncales Anexo 1 S11 / DS 44)
+              Verificador de Carpeta Mínima de Ingreso «Día 1 en Terreno» (5 Ítems Troncales Anexo 1 S11 / DS 44)
             </strong>
             <small class="muted" style="font-size:11.5px">
               {{ CARPETA_DIA_1_S11.filter(x => x.cumple).length }} / 5 acreditados
@@ -408,7 +408,7 @@ function printWorkerFolderCoverSheet() {
                 <code style="font-size:10.5px;font-weight:700">Ítem {{ item.code }}</code>
                 <strong style="display:block;font-size:11.5px">{{ item.label }}</strong>
               </div>
-              <span v-if="item.cumple" style="font-weight:800">✓ OK</span>
+              <span v-if="item.cumple" style="font-weight:800"> (Conforme) OK</span>
               <span v-else-if="item.pendiente" style="font-weight:700;font-size:11px">En rev.</span>
               <button
                 v-else-if="canCreate && item.matchingTypeId"

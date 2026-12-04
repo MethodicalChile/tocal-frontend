@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { computed, ref, watch } from 'vue';
 import { documentsApi } from '../services/documentsApi';
 import { workforceApi } from '../services/workforceApi';
@@ -16,7 +17,7 @@ let requestId = 0;
 const KITS_DOCUMENTALES_TOCAL = [
   {
     key: 'base_hombre_nuevo',
-    badge: '👷 Carpeta Base Obligatoria (Todos los Cargos)',
+    badge: 'Carpeta Base Obligatoria (Todos los Cargos)',
     titulo: 'Kit Hombre Nuevo / Defensa Art. 184 CT (5 Pilares)',
     cargosRef: 'Todos los trabajadores (Jornal, Maestro, Capataz, Administrativo)',
     documentos: [
@@ -30,7 +31,7 @@ const KITS_DOCUMENTALES_TOCAL = [
   },
   {
     key: 'altura_estructura',
-    badge: '🏗️ Trabajo en Altura / Canopy EDS',
+    badge: 'Trabajo en Altura / Canopy EDS',
     titulo: 'Kit Montaje Estructural, Marquesina y Andamios',
     cargosRef: 'Maestro Primera, Carpintero, Enfierrador, Montajista',
     documentos: [
@@ -41,7 +42,7 @@ const KITS_DOCUMENTALES_TOCAL = [
   },
   {
     key: 'maquinaria_izaje',
-    badge: '🚜 Maquinaria Pesada / Izaje',
+    badge: 'Maquinaria Pesada / Izaje',
     titulo: 'Kit Operador de Retroexcavadora, Grúa y Rigger',
     cargosRef: 'Operador de Maquinaria, Chofer, Rigger',
     documentos: [
@@ -52,7 +53,7 @@ const KITS_DOCUMENTALES_TOCAL = [
   },
   {
     key: 'especialistas_sec_soldador',
-    badge: '⚡ Especialistas SEC / Piping Combustibles',
+    badge: 'Especialistas SEC / Piping Combustibles',
     titulo: 'Kit Eléctrico Autorizado SEC y Soldador Calificado',
     cargosRef: 'Eléctrico de Obra, Soldador Piping, Gásfiter',
     documentos: [
@@ -156,9 +157,9 @@ function printRequirementsMatrixReport() {
     <td>${cargoName(r.cargo_id)}</td>
     <td>${obraName(r.obra_id)}</td>
     <td><strong>${r.obligatorio ? 'Obligatorio' : 'Opcional'}</strong></td>
-    <td>${r.activo ? 'Activo ✓' : 'Inactivo'}</td>
+    <td>${r.activo ? 'Activo (Conforme) ' : 'Inactivo'}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Matriz de Requisitos Documentales por Cargo y Obra — Constructora Tocal Ltda.</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 11.5px; }
@@ -181,10 +182,9 @@ function printRequirementsMatrixReport() {
     <div><strong>Jefe Depto. Prevención PDR</strong><br>Alejandro Nilo</div>
     <div><strong>Gerencia de Operaciones</strong><br>Mario Poblete Álvarez</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 </script>
 
@@ -247,10 +247,10 @@ function printRequirementsMatrixReport() {
             <option v-for="o in obras" :key="o.id" :value="String(o.id)">{{ o.nombre }}</option>
           </select>
           <button v-if="ordered.length" type="button" class="btn btn-ghost btn-sm" @click="printRequirementsMatrixReport">
-            🖨️ Imprimir Matriz (PDF)
+            Ver Matriz (PDF)
           </button>
           <button v-if="ordered.length" type="button" class="btn btn-ghost btn-sm" @click="exportRequirementsCsv">
-            📥 Exportar CSV
+            Exportar CSV
           </button>
         </div>
       </div>

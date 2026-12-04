@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { state } from '../../../lib/state';
@@ -119,10 +120,9 @@ function printAccreditationReport() {
       '<td style="text-align:center">' + (cAnt ? '[OK]' : '[-]') + '</td>' +
     '</tr>';
   }).join('');
-  win.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Matriz de Acreditacion ante Mandantes — Copec / Aramco — TOCAL</title><style>@page { size: A4 landscape; margin: 12mm; } body { font-family: Arial, sans-serif; color: #0f172a; margin: 20px; font-size: 11px; } h1 { font-size: 15px; margin: 0 0 4px; text-transform: uppercase; } .sub { color: #475569; font-size: 10.5px; margin-bottom: 12px; } table { width: 100%; border-collapse: collapse; margin-bottom: 14px; } th, td { border: 1px solid #94a3b8; padding: 5px 7px; text-align: left; } th { background: #f1f5f9; font-size: 10px; text-transform: uppercase; } .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 36px; text-align: center; } .sig div { border-top: 1px solid #0f172a; padding-top: 5px; font-size: 10px; }</style></head><body><h1>CONSTRUCTORA TOCAL LTDA. · MATRIZ DE ACREDITACION ANTE MANDANTES (COPEC / ARAMCO)</h1><div class="sub">Auditoria S11 MPS · Cumplimiento Global: ' + pctGlobal + '% · Acreditados: ' + aprobados + ' de ' + total + ' · Fecha: ' + new Date().toLocaleDateString('es-CL') + '</div><table><thead><tr><th>Trabajador / RUT</th><th>Obra / Cargo</th><th style="text-align:center">%</th><th style="text-align:center">Estado</th><th style="text-align:center">Cedula</th><th style="text-align:center">Contrato</th><th style="text-align:center">DAS</th><th style="text-align:center">EPP</th><th style="text-align:center">ACHS</th><th style="text-align:center">Antecedentes</th></tr></thead><tbody>' + rowsHtml + '</tbody></table><div class="sig"><div><strong>Depto. Prevencion de Riesgos PDR</strong><br>Validacion Documental y Examenes ACHS</div><div><strong>RR.HH. Casa Matriz Linares</strong><br>Contratos y Certificaciones Mandante</div><div><strong>Jefatura / Administrador de Obra</strong><br>Control Acceso a Faena</div></div></body></html>');
+  win.document.write(renderInPdfViewer('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Matriz de Acreditacion ante Mandantes — Copec / Aramco — TOCAL</title><style>@page { size: A4 landscape; margin: 12mm; } body { font-family: Arial, sans-serif; color: #0f172a; margin: 20px; font-size: 11px; } h1 { font-size: 15px; margin: 0 0 4px; text-transform: uppercase; } .sub { color: #475569; font-size: 10.5px; margin-bottom: 12px; } table { width: 100%; border-collapse: collapse; margin-bottom: 14px; } th, td { border: 1px solid #94a3b8; padding: 5px 7px; text-align: left; } th { background: #f1f5f9; font-size: 10px; text-transform: uppercase; } .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 36px; text-align: center; } .sig div { border-top: 1px solid #0f172a; padding-top: 5px; font-size: 10px; }</style></head><body><h1>CONSTRUCTORA TOCAL LTDA. · MATRIZ DE ACREDITACION ANTE MANDANTES (COPEC / ARAMCO)</h1><div class="sub">Auditoria S11 MPS · Cumplimiento Global: ' + pctGlobal + '% · Acreditados: ' + aprobados + ' de ' + total + ' · Fecha: ' + new Date().toLocaleDateString('es-CL') + '</div><table><thead><tr><th>Trabajador / RUT</th><th>Obra / Cargo</th><th style="text-align:center">%</th><th style="text-align:center">Estado</th><th style="text-align:center">Cedula</th><th style="text-align:center">Contrato</th><th style="text-align:center">DAS</th><th style="text-align:center">EPP</th><th style="text-align:center">ACHS</th><th style="text-align:center">Antecedentes</th></tr></thead><tbody>' + rowsHtml + '</tbody></table><div class="sig"><div><strong>Depto. Prevencion de Riesgos PDR</strong><br>Validacion Documental y Examenes ACHS</div><div><strong>RR.HH. Casa Matriz Linares</strong><br>Contratos y Certificaciones Mandante</div><div><strong>Jefatura / Administrador de Obra</strong><br>Control Acceso a Faena</div></div></body></html>'));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function exportLaborKpisCsv() {
@@ -162,10 +162,9 @@ function printLaborKpisReport() {
   const win = window.open('', '_blank', 'width=980,height=850');
   if (!win) return;
   const kpis = laborKpisData.value.kpis;
-  win.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Tablero Ejecutivo de Indicadores Laborales (KPI 1-14) — TOCAL</title><style>body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; } h1 { font-size: 16px; margin: 0 0 4px; text-transform: uppercase; } .sub { color: #475569; font-size: 11px; margin-bottom: 14px; } table { width: 100%; border-collapse: collapse; margin-bottom: 14px; } th, td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; } th { background: #f1f5f9; font-size: 10.5px; text-transform: uppercase; } .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 38px; text-align: center; } .sig div { border-top: 1px solid #0f172a; padding-top: 5px; font-size: 10.5px; }</style></head><body><h1>CONSTRUCTORA TOCAL LTDA. · TABLERO DE INDICADORES LABORALES (KPI 1 A 14)</h1><div class="sub">Fecha de Corte: ' + (laborKpisData.value.fecha_corte || new Date().toISOString().slice(0, 10)) + ' · Respaldo Normativo: Codigo del Trabajo y Leyes 21.122 / 21.327</div><table><thead><tr><th>Codigo</th><th>Indicador</th><th>Valor Actual</th><th>Meta Legal</th><th>Estado</th></tr></thead><tbody><tr><td>KPI-1</td><td>Escrituracion en plazo legal (Art. 9 CT)</td><td>' + kpis.kpi_1_escrituracion_plazo?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_1_escrituracion_plazo?.estado + '</td></tr><tr><td>KPI-2</td><td>Registro electronico DT (Art. 9 bis Ley 21.327)</td><td>' + kpis.kpi_2_registro_dt_plazo?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_2_registro_dt_plazo?.estado + '</td></tr><tr><td>KPI-3</td><td>Pago oportuno finiquitos en 10 dias (Art. 177 CT)</td><td>' + kpis.kpi_3_finiquitos_plazo_10d?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_3_finiquitos_plazo_10d?.estado + '</td></tr><tr><td>KPI-4</td><td>Personal en zona de riesgo Art. 159 N° 4 / Art. 10 bis</td><td>' + kpis.kpi_4_zona_riesgo_art159?.valor_pct + '%</td><td>0%</td><td>' + kpis.kpi_4_zona_riesgo_art159?.estado + '</td></tr><tr><td>KPI-5</td><td>Rotacion mensual de personal</td><td>' + kpis.kpi_5_rotacion_mensual?.valor_pct + '%</td><td>&lt; 15%</td><td>' + kpis.kpi_5_rotacion_mensual?.estado + '</td></tr><tr><td>KPI-6</td><td>Vencimientos semanales gestionados a tiempo</td><td>' + kpis.kpi_6_vencimientos_oportunos?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_6_vencimientos_oportunos?.estado + '</td></tr><tr><td>KPI-7</td><td>Expedientes laborales completos (Auditoria S11)</td><td>' + kpis.kpi_7_expedientes_completos?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_7_expedientes_completos?.estado + '</td></tr><tr><td>KPI-8</td><td>Finiquitos ratificados ante ministro de fe / DT</td><td>' + kpis.kpi_8_finiquitos_ratificados?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_8_finiquitos_ratificados?.estado + '</td></tr><tr><td>KPI-9</td><td>Dias promedio de pago finiquito</td><td>' + kpis.kpi_9_dias_promedio_pago?.valor_dias + ' dias</td><td>&lt;= 10 dias</td><td>' + kpis.kpi_9_dias_promedio_pago?.estado + '</td></tr><tr><td>KPI-10</td><td>Certificado F30-1 al dia sin deuda previsional</td><td>' + kpis.kpi_10_f30_1_al_dia?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_10_f30_1_al_dia?.estado + '</td></tr><tr><td>KPI-11</td><td>Distribucion modalidades</td><td>Obra: ' + kpis.kpi_11_distribucion_modalidades?.obra_faena_pct + '% · Fijo: ' + kpis.kpi_11_distribucion_modalidades?.plazo_fijo_pct + '% · Indef: ' + kpis.kpi_11_distribucion_modalidades?.indefinido_pct + '%</td><td>Equilibrio Obra/Staff</td><td>informativo</td></tr><tr><td>KPI-12</td><td>Entrega de EPP certificados al dia</td><td>' + kpis.kpi_12_entrega_epp_al_dia?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_12_entrega_epp_al_dia?.estado + '</td></tr><tr><td>KPI-13</td><td>Recepcion DAS / ODI firmada al dia</td><td>' + kpis.kpi_13_das_odi_al_dia?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_13_das_odi_al_dia?.estado + '</td></tr><tr><td>KPI-14</td><td>Dotacion total activa en obras</td><td>' + kpis.kpi_14_dotacion_total_activa?.dotacion_activa + ' trabajadores</td><td>Segun presupuesto</td><td>informativo</td></tr></tbody></table><div class="sig"><div><strong>Jefe de Recursos Humanos</strong><br>Iván Gajardo · Casa Matriz Linares</div><div><strong>Subgerencia Administracion y Finanzas</strong><br>Control de Pasivos Laborales</div><div><strong>Gerencia General TOCAL</strong><br>Supervision Integral de Compliance</div></div></body></html>');
+  win.document.write(renderInPdfViewer('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Tablero Ejecutivo de Indicadores Laborales (KPI 1-14) — TOCAL</title><style>body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; } h1 { font-size: 16px; margin: 0 0 4px; text-transform: uppercase; } .sub { color: #475569; font-size: 11px; margin-bottom: 14px; } table { width: 100%; border-collapse: collapse; margin-bottom: 14px; } th, td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; } th { background: #f1f5f9; font-size: 10.5px; text-transform: uppercase; } .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 38px; text-align: center; } .sig div { border-top: 1px solid #0f172a; padding-top: 5px; font-size: 10.5px; }</style></head><body><h1>CONSTRUCTORA TOCAL LTDA. · TABLERO DE INDICADORES LABORALES (KPI 1 A 14)</h1><div class="sub">Fecha de Corte: ' + (laborKpisData.value.fecha_corte || new Date().toISOString().slice(0, 10)) + ' · Respaldo Normativo: Codigo del Trabajo y Leyes 21.122 / 21.327</div><table><thead><tr><th>Codigo</th><th>Indicador</th><th>Valor Actual</th><th>Meta Legal</th><th>Estado</th></tr></thead><tbody><tr><td>KPI-1</td><td>Escrituracion en plazo legal (Art. 9 CT)</td><td>' + kpis.kpi_1_escrituracion_plazo?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_1_escrituracion_plazo?.estado + '</td></tr><tr><td>KPI-2</td><td>Registro electronico DT (Art. 9 bis Ley 21.327)</td><td>' + kpis.kpi_2_registro_dt_plazo?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_2_registro_dt_plazo?.estado + '</td></tr><tr><td>KPI-3</td><td>Pago oportuno finiquitos en 10 dias (Art. 177 CT)</td><td>' + kpis.kpi_3_finiquitos_plazo_10d?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_3_finiquitos_plazo_10d?.estado + '</td></tr><tr><td>KPI-4</td><td>Personal en zona de riesgo Art. 159 N° 4 / Art. 10 bis</td><td>' + kpis.kpi_4_zona_riesgo_art159?.valor_pct + '%</td><td>0%</td><td>' + kpis.kpi_4_zona_riesgo_art159?.estado + '</td></tr><tr><td>KPI-5</td><td>Rotacion mensual de personal</td><td>' + kpis.kpi_5_rotacion_mensual?.valor_pct + '%</td><td>&lt; 15%</td><td>' + kpis.kpi_5_rotacion_mensual?.estado + '</td></tr><tr><td>KPI-6</td><td>Vencimientos semanales gestionados a tiempo</td><td>' + kpis.kpi_6_vencimientos_oportunos?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_6_vencimientos_oportunos?.estado + '</td></tr><tr><td>KPI-7</td><td>Expedientes laborales completos (Auditoria S11)</td><td>' + kpis.kpi_7_expedientes_completos?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_7_expedientes_completos?.estado + '</td></tr><tr><td>KPI-8</td><td>Finiquitos ratificados ante ministro de fe / DT</td><td>' + kpis.kpi_8_finiquitos_ratificados?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_8_finiquitos_ratificados?.estado + '</td></tr><tr><td>KPI-9</td><td>Dias promedio de pago finiquito</td><td>' + kpis.kpi_9_dias_promedio_pago?.valor_dias + ' dias</td><td>&lt;= 10 dias</td><td>' + kpis.kpi_9_dias_promedio_pago?.estado + '</td></tr><tr><td>KPI-10</td><td>Certificado F30-1 al dia sin deuda previsional</td><td>' + kpis.kpi_10_f30_1_al_dia?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_10_f30_1_al_dia?.estado + '</td></tr><tr><td>KPI-11</td><td>Distribucion modalidades</td><td>Obra: ' + kpis.kpi_11_distribucion_modalidades?.obra_faena_pct + '% · Fijo: ' + kpis.kpi_11_distribucion_modalidades?.plazo_fijo_pct + '% · Indef: ' + kpis.kpi_11_distribucion_modalidades?.indefinido_pct + '%</td><td>Equilibrio Obra/Staff</td><td>informativo</td></tr><tr><td>KPI-12</td><td>Entrega de EPP certificados al dia</td><td>' + kpis.kpi_12_entrega_epp_al_dia?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_12_entrega_epp_al_dia?.estado + '</td></tr><tr><td>KPI-13</td><td>Recepcion DAS / ODI firmada al dia</td><td>' + kpis.kpi_13_das_odi_al_dia?.valor_pct + '%</td><td>100%</td><td>' + kpis.kpi_13_das_odi_al_dia?.estado + '</td></tr><tr><td>KPI-14</td><td>Dotacion total activa en obras</td><td>' + kpis.kpi_14_dotacion_total_activa?.dotacion_activa + ' trabajadores</td><td>Segun presupuesto</td><td>informativo</td></tr></tbody></table><div class="sig"><div><strong>Jefe de Recursos Humanos</strong><br>Iván Gajardo · Casa Matriz Linares</div><div><strong>Subgerencia Administracion y Finanzas</strong><br>Control de Pasivos Laborales</div><div><strong>Gerencia General TOCAL</strong><br>Supervision Integral de Compliance</div></div></body></html>'));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function rehireFromHistoricalPool(person) {
@@ -221,7 +220,7 @@ function printHistoricalDesvinculadosReport() {
     <td>${p.causal}</td>
     <td><strong>[OK] ${p.evaluacion_terreno}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Bolsa Histórica de Personal Finiquitado y Multi-Ciclo — Constructora Tocal Ltda.</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -245,10 +244,9 @@ function printHistoricalDesvinculadosReport() {
     <div><strong>Jefatura de Obra / Terreno</strong><br>Validación de Desempeño para Reingreso</div>
     <div><strong>Gerencia de Proyectos TOCAL</strong><br>Asignación a Nueva Obra</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function exportPlanillaPersonalCsv() {
@@ -330,7 +328,7 @@ function printPayrollCutoff25Report() {
     <td style="text-align:right">$ 1.145.000</td>
     <td style="text-align:right"><strong>$ 122.542</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Pre-Cierre de Remuneraciones Día 25 y Provisión Finiquitos Ley 21.122 — TOCAL</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 11.5px; }
@@ -353,10 +351,9 @@ function printPayrollCutoff25Report() {
     <div><strong>Subgerencia Administración y Finanzas</strong><br>Provisión Contable Ondac</div>
     <div><strong>Gerencia General TOCAL</strong><br>Autorización Pago Nómina</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const MILESTONE_SEVERANCE_PROJECTION = [
@@ -401,7 +398,7 @@ function printMilestoneSeveranceReport() {
     <td style="text-align:right"><strong>$ ${m.total_desembolso_hito_clp.toLocaleString('es-CL')}</strong></td>
     <td>${m.fecha_estimada}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Proyección de Flujo de Caja de Finiquitos por Hito Constructivo — TOCAL</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -425,10 +422,9 @@ function printMilestoneSeveranceReport() {
     <div><strong>Subgerencia Administración y Finanzas</strong><br>Programación Flujo de Caja</div>
     <div><strong>Gerencia de Proyectos TOCAL</strong><br>Gonzalo Castillo · Cierre de Hitos</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const MATRIZ_COMPETENCIAS_CRITICAS_DOTACION = [
@@ -470,7 +466,7 @@ function printCriticalSkillsMatrixReport() {
     <td>${c.obras_cubiertas}</td>
     <td><strong>${c.estado}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Matriz de Competencias y Acreditaciones Críticas de Terreno — TOCAL</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -494,10 +490,9 @@ function printCriticalSkillsMatrixReport() {
     <div><strong>Jefe Depto. Prevención PDR</strong><br>Alejandro Nilo</div>
     <div><strong>Gerencia de Operaciones TOCAL</strong><br>Mario Poblete Álvarez</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const DOTACION_OPTIMA_POR_OBRA = [
@@ -538,7 +533,7 @@ function printOptimalStaffingByObraReport() {
     <td style="text-align:right"><strong>$ ${d.costo_diario_clp.toLocaleString('es-CL')}/día</strong></td>
     <td>${d.estado}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Matriz de Dotación Óptima vs. Real y Costo Diario de Cuadrilla por Obra — TOCAL</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -555,10 +550,9 @@ function printOptimalStaffingByObraReport() {
     <thead><tr><th>Obra</th><th style="text-align:center">Dotación Ppto.</th><th style="text-align:center">Dotación Real</th><th>Estructura de Cuadrilla en Faena</th><th style="text-align:right">Costo Diario</th><th>Estado</th></tr></thead>
     <tbody>${rowsHtml}</tbody>
   </table>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function exportWeeklyEliExpirationsCsv() {
@@ -600,7 +594,7 @@ function printWeeklyEliExpirationsReport() {
     <td><strong>${item.decision_rrhh}</strong></td>
     <td>[ ] Anexo 1 &nbsp; [ ] Hito T.OBRA &nbsp; [ ] Finiquito</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Planilla Semanal de Vencimientos de Contratos (RR.HH. Casa Matriz Linares)</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -624,10 +618,9 @@ function printWeeklyEliExpirationsReport() {
     <div><strong>Instrucción Administrador de Contrato en Obra</strong><br>Confirmación Continuidad por Hito o Finiquito</div>
     <div><strong>V°B° Gerencia de Proyectos TOCAL</strong><br>Gonzalo Castillo</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function applyOfficialDescriptorToForm(desc) {
@@ -645,7 +638,7 @@ function printOfficialJobDescriptor(desc) {
   const rkList = (desc.riesgos_criticos || []).map(r => `<li>${r}</li>`).join('');
   const reqList = (desc.requisitos_habilitacion || []).map(q => `<li>${q}</li>`).join('');
   const eppList = (desc.epp_obligatorios || []).map(e => `<li>${e}</li>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Descriptor Oficial de Cargo (Ítem 2.2) — ${desc.cargo}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; line-height: 1.5; }
@@ -677,10 +670,9 @@ function printOfficialJobDescriptor(desc) {
     <div><strong>Firma de Toma de Conocimiento del Trabajador</strong><br>Recepción de Descriptor de Cargo (Ítem 2.2)</div>
     <div><strong>p.p. CONSTRUCTORA TOCAL LTDA.</strong><br>RR.HH. y Depto. Prevención de Riesgos</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 const tab = ref('trabajadores');
 const selectedObra = ref('');
@@ -736,7 +728,7 @@ function printFichaTocal() {
   const f = fichaTocalForm.value;
   const win = window.open('', '_blank', 'width=880,height=920');
   if (!win) return;
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Ficha Tocal de Ingreso — ${f.nombres} ${f.apellido_paterno}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -777,10 +769,9 @@ function printFichaTocal() {
     <div><strong>Administrativo / Jefe de Obra</strong><br>Recepción en Terreno (${f.obra_nombre})</div>
     <div><strong>RR.HH. Casa Matriz Linares</strong><br>V°B° Emisión Contrato (Eli / Iván Gajardo)</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 const bulkForm = ref({
   lineas_texto: '',
@@ -1271,7 +1262,7 @@ function printAllowancesArt41Report() {
     <td>${v.respaldo_tributario}</td>
     <td><strong>${v.estado_dt_sii}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Control de Viáticos, Alojamiento de Cuadrillas y Asignaciones No Imponibles (Art. 41 CT) — Constructora Tocal Ltda.</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -1294,10 +1285,9 @@ function printAllowancesArt41Report() {
     <div><strong>Subgerencia RR.HH. Casa Matriz</strong><br>Iván Gajardo · Corte Día 25</div>
     <div><strong>Subgerencia Administración y Finanzas</strong><br>Imputación Gastos Generales Ondac</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 </script>
 <template>
@@ -1326,7 +1316,7 @@ function printAllowancesArt41Report() {
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printWeeklyEliExpirationsReport">
-                Imprimir Planilla Eli (PDF)
+                Ver Planilla Eli (PDF)
               </button>
               <button type="button" class="btn btn-primary btn-sm" @click="exportWeeklyEliExpirationsCsv">
                 Exportar Vencimientos (CSV)
@@ -1488,7 +1478,7 @@ function printAllowancesArt41Report() {
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printLaborKpisReport">
-                Imprimir Tablero KPIs (PDF)
+                Ver Tablero KPIs (PDF)
               </button>
               <button type="button" class="btn btn-primary btn-sm" @click="exportLaborKpisCsv">
                 Exportar Tablero (CSV)
@@ -1680,7 +1670,7 @@ function printAllowancesArt41Report() {
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printAccreditationReport">
-                Imprimir Matriz de Acreditación (PDF)
+                Ver Matriz de Acreditación (PDF)
               </button>
               <button type="button" class="btn btn-primary btn-sm" @click="exportAccreditationCsv">
                 Exportar Acreditación (CSV)
@@ -1790,10 +1780,10 @@ function printAllowancesArt41Report() {
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printFichaTocal">
-                 Imprimir Ficha Tocal Oficial (PDF)
+                 Ver Ficha Tocal Oficial (PDF)
               </button>
               <button v-if="canCreate" type="button" class="btn btn-primary btn-sm" :disabled="saving" @click="registerFromFichaTocal">
-                [OK] Guardar en Nómina + Imprimir Ficha
+                [OK] Guardar en Nómina + Ver Ficha (PDF)
               </button>
             </div>
           </div>
@@ -2048,7 +2038,7 @@ function printAllowancesArt41Report() {
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printPayrollCutoff25Report">
-                 Imprimir Pre-Cierre Día 25 (PDF)
+                 Ver Pre-Cierre Día 25 (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportPayrollCutoff25Csv">
                  Exportar Provisión Nómina (CSV)
@@ -2133,7 +2123,7 @@ function printAllowancesArt41Report() {
                 {{ weeklyExpirationsEli.length }} casos activos esta semana
               </span>
               <button type="button" class="btn btn-ghost btn-sm" @click="printWeeklyEliExpirationsReport">
-                 Imprimir Planilla Eli (PDF)
+                 Ver Planilla Eli (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportWeeklyEliExpirationsCsv">
                  Exportar Vencimientos (CSV)
@@ -2205,7 +2195,7 @@ function printAllowancesArt41Report() {
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printCriticalSkillsMatrixReport">
-                 Imprimir Mapa Especialistas (PDF)
+                 Ver Mapa Especialistas (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportCriticalSkillsMatrixCsv">
                  Exportar Competencias (CSV)
@@ -2306,7 +2296,7 @@ function printAllowancesArt41Report() {
                   {{ selectedDescriptor?.codigo === desc.codigo ? 'Ocultar ficha 2.2' : 'Ver Descriptor Completo' }}
                 </button>
                 <button type="button" class="btn btn-ghost btn-sm" @click="printOfficialJobDescriptor(desc)">
-                   Imprimir 2.2
+                   Ver Formulario 2.2 (PDF)
                 </button>
                 <button v-if="canCreate" type="button" class="btn btn-sm" @click="applyOfficialDescriptorToForm(desc)">
                   Usar en formulario
@@ -2352,7 +2342,7 @@ function printAllowancesArt41Report() {
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printOptimalStaffingByObraReport">
-                 Imprimir Dotación por Obra (PDF)
+                 Ver Dotación por Obra (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportOptimalStaffingByObraCsv">
                  Exportar Cuadrillas (CSV)
@@ -2441,7 +2431,7 @@ function printAllowancesArt41Report() {
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printHistoricalDesvinculadosReport">
-                 Imprimir Bolsa de Reingreso (PDF)
+                 Ver Bolsa de Reingreso (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportHistoricalDesvinculadosCsv">
                  Exportar Historial Multi-Ciclo (CSV)
@@ -2555,7 +2545,7 @@ function printAllowancesArt41Report() {
       <div class="card stack-sm" style="background:#fff;max-width:480px;width:100%;padding:24px;border-radius:8px;box-shadow:0 20px 25px -5px rgba(0,0,0,0.2)">
         <div style="display:flex;justify-content:space-between;align-items:center">
           <h3 style="margin:0;font-size:16px;font-weight:700">Crear cuenta de usuario web</h3>
-          <button type="button" class="btn btn-ghost btn-sm" @click="showQuickUserModal = false">✕</button>
+          <button type="button" class="btn btn-ghost btn-sm" @click="showQuickUserModal = false"> (No conforme) </button>
         </div>
         <p class="muted" style="margin:0;font-size:12.5px">
           Crea la cuenta de acceso web para el trabajador. El usuario quedará registrado en la empresa y vinculado de inmediato.

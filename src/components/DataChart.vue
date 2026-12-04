@@ -20,6 +20,14 @@ const RUBRO_COLORS = {
   otros: '#94a3b8',
 };
 
+const DONUT_COLORS = {
+  facturado: '#16a34a',
+  por_facturar: '#eab308',
+  anticipo: '#3b82f6',
+  retencion: '#ea580c',
+  pendiente: '#94a3b8',
+};
+
 function config() {
   const d = p.data || {};
   const currKey = p.currency === 'clp' ? 'clp' : 'uf';
@@ -199,11 +207,92 @@ function config() {
     };
   }
 
+  if (p.type === 'donut') {
+    const rawItems = d.items || d.series || [];
+    const items = rawItems
+      .map(it => ({
+        name: it.name,
+        value: Number(it.value ?? it.uf ?? 0),
+        key: it.key,
+        color: it.color,
+      }))
+      .filter(it => it.value > 0);
+
+    if (!items.length) {
+      return {
+        title: {
+          text: 'Sin registros de facturacion',
+          left: 'center',
+          top: 'center',
+          textStyle: { fontSize: 13, color: '#94a3b8', fontWeight: 'normal' },
+        },
+      };
+    }
+
+    return {
+      tooltip: {
+        trigger: 'item',
+        formatter: params => {
+          const val = Number(params.value || 0).toLocaleString('es-CL', {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 2,
+          });
+          return `${params.marker} <b>${params.name}</b><br/>${val} UF (${params.percent}%)`;
+        },
+      },
+      legend: {
+        orient: 'horizontal',
+        bottom: 0,
+        icon: 'circle',
+        textStyle: { fontSize: 10, color: '#475569' },
+        itemWidth: 8,
+        itemHeight: 8,
+      },
+      series: [
+        {
+          name: 'Distribucion',
+          type: 'pie',
+          radius: ['45%', '72%'],
+          center: ['50%', '42%'],
+          avoidLabelOverlap: true,
+          itemStyle: {
+            borderRadius: 4,
+            borderColor: '#ffffff',
+            borderWidth: 2,
+          },
+          label: {
+            show: false,
+          },
+          emphasis: {
+            label: {
+              show: true,
+              fontSize: 11,
+              fontWeight: 'bold',
+            },
+          },
+          data: items.map(it => ({
+            name: it.name,
+            value: it.value,
+            itemStyle: { color: DONUT_COLORS[it.key] || it.color || '#64748b' },
+          })),
+        },
+      ],
+    };
+  }
+
   return { title: { text: 'Sin datos' } };
 }
 
 async function draw() {
   await nextTick();
+  if (!el.value) return;
+  if (!window.echarts) {
+    let retries = 0;
+    while (!window.echarts && retries < 25) {
+      await new Promise(r => setTimeout(r, 100));
+      retries++;
+    }
+  }
   if (!el.value || !window.echarts) return;
   instance ||= window.echarts.init(el.value);
   instance.setOption(config(), true);

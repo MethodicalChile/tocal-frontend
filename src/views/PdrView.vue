@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { ref, watch, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { api } from '../lib/api';
@@ -115,7 +116,7 @@ function exportDs67AccidentsCsv() {
 function printAccidentInvestigation(acc) {
   const win = window.open('', '_blank', 'width=880,height=860');
   if (!win) return;
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Investigación de Accidente / DIAT — ${acc.trabajador_nombre}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -151,10 +152,9 @@ function printAccidentInvestigation(acc) {
     <div><strong>Experto en Prevención de Riesgos (APR)</strong><br>Depto. Prevención TOCAL</div>
     <div><strong>Comité Paritario (CPHS) / Adm. Obra</strong><br>Verificación de Cierre de Medidas</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const base = computed(() => `/obras/${route.params.obraId}/pdr`);
@@ -344,7 +344,7 @@ function printMonthlySafetyDs67Certificate() {
     <td style="text-align:right"><strong>${Number(r.accidentabilidad || 0).toFixed(2)}%</strong></td>
     <td style="text-align:right">${Number(r.siniestralidad || 0).toFixed(2)}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Certificado Estadístico Mensual de Seguridad DS 67 — ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -367,10 +367,9 @@ function printMonthlySafetyDs67Certificate() {
     <div><strong>Jefe Depto. Prevención de Riesgos</strong><br>Alejandro Nilo · Constructora Tocal Ltda.</div>
     <div><strong>Representante Legal / Gerencia</strong><br>Don Julio Robert Maturana · Certificación Licitación</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function printPdrWeeklyReport() {
@@ -379,7 +378,7 @@ function printPdrWeeklyReport() {
   const st = latestStats.value || {};
   const win = window.open('', '_blank', 'width=920,height=900');
   if (!win) return;
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Reporte Semanal PDR / MPS — Semana ${w.numero}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -403,10 +402,9 @@ function printPdrWeeklyReport() {
     <div><strong>Jefe Depto. Prevención Corporativo</strong><br>Alejandro Nilo / Mario Poblete</div>
     <div><strong>Administrador de Contrato TOCAL</strong><br>Toma de Conocimiento Obra</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function printDs594AndEmergencyActa() {
@@ -431,7 +429,7 @@ function printDs594AndEmergencyActa() {
     <td style="text-align:right"><strong>${s.cumplimiento_pct}%</strong></td>
     <td>${s.estado}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Acta Normativa DS N° 594 y Estación de Emergencia — ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -465,10 +463,9 @@ function printDs594AndEmergencyActa() {
     <div><strong>Jefe de Terreno / Bodeguero</strong><br>Mantención de Instalación de Faena</div>
     <div><strong>Administrador de Contrato en Obra</strong><br>Respaldo Fiscalización SEREMI / DT</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const cphsAndEmergencyStatus = computed(() => {
@@ -490,7 +487,7 @@ const cphsAndEmergencyStatus = computed(() => {
       escenario: 'Amago de Incendio en Zona de Estanques / Evacuación a Punto de Encuentro (PEE)',
       tiempoRespuesta: '2 min 15 seg (Meta < 3 min)',
       brigada: 'Cuadrilla TOCAL + Subcontratos + APR',
-      estado: 'Ejecutado y Evaluado Conforme ✓',
+      estado: 'Ejecutado y Evaluado Conforme (Conforme)',
     },
   };
 });
@@ -504,7 +501,7 @@ function printCphsAndEmergencyReport() {
     <td>${cm.titular}</td>
     <td><strong>${cm.estado}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Acta CPHS DS N° 54 (Ítem 2.20) y Simulacro de Emergencia (Ítem 3.8) — Obra ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -532,16 +529,15 @@ function printCphsAndEmergencyReport() {
     <div><strong>Experto en Prevención de Riesgos (APR)</strong><br>${evaluador.value || 'Asesor PDR TOCAL'}</div>
     <div><strong>Administrador de Contrato en Obra</strong><br>Constructora Tocal Ltda.</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const TRAZABILIDAD_AMBIENTAL_RESPEL = [
-  { guia_folio: 'SINADER-2026-812', tipo_residuo: 'Escombros Inertes de Demolición y Hormigón (RESCON)', volumen: '48 m³ (4 bateas)', destinatario_autorizado: 'Botadero Autorizado SEREMI Salud Región del Maule / Biobío', resolucion_sanitaria: 'Res. Ex. SEREMI N° 1.492', estado: 'Recepcionado con Timbre ✓' },
-  { guia_folio: 'RESPEL-2026-109', tipo_residuo: 'Tierras con Trazas de Hidrocarburos / Envases Epóxicos y Aceites (DS N° 148)', volumen: '640 kg (Bodega RESPEL)', destinatario_autorizado: 'Hidronor / Gestor RESPEL Autorizado', resolucion_sanitaria: 'SIDREP Folio N° 98.410', estado: 'Declarado en RETC / SINADER ✓' },
-  { guia_folio: 'SANIT-2026-305', tipo_residuo: 'Mantención y Limpieza de Baños Químicos de Faena (DS N° 594 Art. 24)', volumen: '2 limpiezas / semana', destinatario_autorizado: 'Empresa Sanitaria Autorizada SEREMI', resolucion_sanitaria: 'Guía Servicio Semanal Vigente', estado: 'Al Día en Carpeta S11 ✓' },
+  { guia_folio: 'SINADER-2026-812', tipo_residuo: 'Escombros Inertes de Demolición y Hormigón (RESCON)', volumen: '48 m³ (4 bateas)', destinatario_autorizado: 'Botadero Autorizado SEREMI Salud Región del Maule / Biobío', resolucion_sanitaria: 'Res. Ex. SEREMI N° 1.492', estado: 'Recepcionado con Timbre (Conforme)' },
+  { guia_folio: 'RESPEL-2026-109', tipo_residuo: 'Tierras con Trazas de Hidrocarburos / Envases Epóxicos y Aceites (DS N° 148)', volumen: '640 kg (Bodega RESPEL)', destinatario_autorizado: 'Hidronor / Gestor RESPEL Autorizado', resolucion_sanitaria: 'SIDREP Folio N° 98.410', estado: 'Declarado en RETC / SINADER (Conforme)' },
+  { guia_folio: 'SANIT-2026-305', tipo_residuo: 'Mantención y Limpieza de Baños Químicos de Faena (DS N° 594 Art. 24)', volumen: '2 limpiezas / semana', destinatario_autorizado: 'Empresa Sanitaria Autorizada SEREMI', resolucion_sanitaria: 'Guía Servicio Semanal Vigente', estado: 'Al Día en Carpeta S11 (Conforme)' },
 ];
 
 function exportEnvironmentalRespelCsv() {
@@ -575,7 +571,7 @@ function printEnvironmentalRespelCertificate() {
     <td>${env.destinatario_autorizado} (<code>${env.resolucion_sanitaria}</code>)</td>
     <td><strong>${env.estado}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Certificado de Trazabilidad Ambiental, Escombros y RESPEL (DS N° 148) — Obra ${route.params.obraId}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -598,17 +594,16 @@ function printEnvironmentalRespelCertificate() {
     <div><strong>Administrador de Contrato en Obra</strong><br>Constructora Tocal Ltda.</div>
     <div><strong>Inspección Técnica de Obra (ITO / Mandante)</strong><br>Verificación Ambiental S11</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const MATRIZ_MIPER_OBRA_3_2 = [
-  { codigo: 'MIPER-01', frente_tarea: 'Excavación Profunda Fosa Estanques y Zanjas', peligro: 'Derrumbe de talud / Atrapamiento / Caída distinto nivel', vep_inicial: 'Alto (16)', control_jerarquico: 'Talud 1:1 / Entibación + Baranda rígida a 1,5m + Loro vivo + PTW', riesgo_residual: 'Bajo (4) ✓' },
-  { codigo: 'MIPER-02', frente_tarea: 'Montaje Estructura Marquesina Canopy (>1,80 m)', peligro: 'Caída de altura / Caída de herramientas o planchas ACM', vep_inicial: 'Crítico (20)', control_jerarquico: 'Arnés 4 argollas + Doble cabo vida a línea de vida + Examen Altura ACHS', riesgo_residual: 'Bajo (4) ✓' },
-  { codigo: 'MIPER-03', frente_tarea: 'Izaje de Estanques Subterráneos con Camión Pluma', peligro: 'Aplastamiento por carga suspendida / Volcamiento', vep_inicial: 'Crítico (20)', control_jerarquico: 'Rigger exclusivo + Segregación 360° + Vientos + Certificación Eslingas', riesgo_residual: 'Bajo (4) ✓' },
-  { codigo: 'MIPER-04', frente_tarea: 'Soldadura y Termofusión de Piping Combustibles', peligro: 'Incendio / Explosión / Proyección partículas incandescentes', vep_inicial: 'Alto (16)', control_jerarquico: 'PTW en Caliente + Biombos ignífugos + Extintor PQS 10kg en punto', riesgo_residual: 'Bajo (4) ✓' },
+  { codigo: 'MIPER-01', frente_tarea: 'Excavación Profunda Fosa Estanques y Zanjas', peligro: 'Derrumbe de talud / Atrapamiento / Caída distinto nivel', vep_inicial: 'Alto (16)', control_jerarquico: 'Talud 1:1 / Entibación + Baranda rígida a 1,5m + Loro vivo + PTW', riesgo_residual: 'Bajo (4) (Conforme)' },
+  { codigo: 'MIPER-02', frente_tarea: 'Montaje Estructura Marquesina Canopy (>1,80 m)', peligro: 'Caída de altura / Caída de herramientas o planchas ACM', vep_inicial: 'Crítico (20)', control_jerarquico: 'Arnés 4 argollas + Doble cabo vida a línea de vida + Examen Altura ACHS', riesgo_residual: 'Bajo (4) (Conforme)' },
+  { codigo: 'MIPER-03', frente_tarea: 'Izaje de Estanques Subterráneos con Camión Pluma', peligro: 'Aplastamiento por carga suspendida / Volcamiento', vep_inicial: 'Crítico (20)', control_jerarquico: 'Rigger exclusivo + Segregación 360° + Vientos + Certificación Eslingas', riesgo_residual: 'Bajo (4) (Conforme)' },
+  { codigo: 'MIPER-04', frente_tarea: 'Soldadura y Termofusión de Piping Combustibles', peligro: 'Incendio / Explosión / Proyección partículas incandescentes', vep_inicial: 'Alto (16)', control_jerarquico: 'PTW en Caliente + Biombos ignífugos + Extintor PQS 10kg en punto', riesgo_residual: 'Bajo (4) (Conforme)' },
 ];
 
 function exportMiperMatrix32Csv() {
@@ -643,7 +638,7 @@ function printMiperMatrix32Report() {
     <td>${m.control_jerarquico}</td>
     <td style="text-align:center"><strong>${m.riesgo_residual}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Matriz de Identificación de Peligros y Evaluación de Riesgos (MIPER — Ítem 3.2 S11) — Obra ${route.params.obraId}</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -667,19 +662,18 @@ function printMiperMatrix32Report() {
     <div><strong>Revisa: Jefe Depto. Prevención PDR</strong><br>Alejandro Nilo</div>
     <div><strong>Aprueba: Administrador de Contrato</strong><br>Constructora Tocal Ltda.</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const UTM_VALOR_CLP = 67294;
 const SIMULADOR_MULTAS_DT_SEREMI = [
-  { codigo: 'DT-ART9', cuerpo_legal: 'Art. 9 Código del Trabajo (Escrituración Contrato ≤ 5 días por Obra)', gravedad: 'Grave', utm_riesgo: 30, evidencia_tocal: 'Contratos firmados antes de ingreso a terreno + Alerta 15 días Art. 159 N°4', estado_blindaje: '100% Blindado ✓' },
-  { codigo: 'DT-ART33', cuerpo_legal: 'Art. 33 Código del Trabajo (Libro de Asistencia y Horas Extras Día 25)', gravedad: 'Grave', utm_riesgo: 40, evidencia_tocal: 'Ítem 2.3 S11 auditado semanalmente con tope máx. 2 HH.EE./día', estado_blindaje: '100% Blindado ✓' },
-  { codigo: 'DT-ART184', cuerpo_legal: 'Art. 184 CT / DS N° 44 (Inducción Hombre Nuevo, PTS Triple Firma, EPP ISP y MIPER)', gravedad: 'Gravísima', utm_riesgo: 60, evidencia_tocal: 'Dossier 5 Pilares Art. 184 CT + Bloqueo QR en portería ante documento vencido', estado_blindaje: '100% Blindado ✓' },
-  { codigo: 'DS54-CPHS', cuerpo_legal: 'DS N° 54 / Ítem 2.20 S11 (Comité Paritario CPHS en faenas ≥ 25 trabajadores)', gravedad: 'Grave', utm_riesgo: 30, evidencia_tocal: 'Detector automático de umbral ≥ 25 trabajadores + Acta mensual CPHS', estado_blindaje: '100% Blindado ✓' },
-  { codigo: 'LEY-20123', cuerpo_legal: 'Ley N° 20.123 Subcontratación (Certificado F30-1 y DS N° 76 Especial)', gravedad: 'Crítica Comercial', utm_riesgo: 40, evidencia_tocal: 'Bloqueo de Estado de Pago a EE.CC. sin F30-1 vigente al día 20', estado_blindaje: '100% Blindado ✓' },
+  { codigo: 'DT-ART9', cuerpo_legal: 'Art. 9 Código del Trabajo (Escrituración Contrato ≤ 5 días por Obra)', gravedad: 'Grave', utm_riesgo: 30, evidencia_tocal: 'Contratos firmados antes de ingreso a terreno + Alerta 15 días Art. 159 N°4', estado_blindaje: '100% Blindado (Conforme)' },
+  { codigo: 'DT-ART33', cuerpo_legal: 'Art. 33 Código del Trabajo (Libro de Asistencia y Horas Extras Día 25)', gravedad: 'Grave', utm_riesgo: 40, evidencia_tocal: 'Ítem 2.3 S11 auditado semanalmente con tope máx. 2 HH.EE./día', estado_blindaje: '100% Blindado (Conforme)' },
+  { codigo: 'DT-ART184', cuerpo_legal: 'Art. 184 CT / DS N° 44 (Inducción Hombre Nuevo, PTS Triple Firma, EPP ISP y MIPER)', gravedad: 'Gravísima', utm_riesgo: 60, evidencia_tocal: 'Dossier 5 Pilares Art. 184 CT + Bloqueo QR en portería ante documento vencido', estado_blindaje: '100% Blindado (Conforme)' },
+  { codigo: 'DS54-CPHS', cuerpo_legal: 'DS N° 54 / Ítem 2.20 S11 (Comité Paritario CPHS en faenas ≥ 25 trabajadores)', gravedad: 'Grave', utm_riesgo: 30, evidencia_tocal: 'Detector automático de umbral ≥ 25 trabajadores + Acta mensual CPHS', estado_blindaje: '100% Blindado (Conforme)' },
+  { codigo: 'LEY-20123', cuerpo_legal: 'Ley N° 20.123 Subcontratación (Certificado F30-1 y DS N° 76 Especial)', gravedad: 'Crítica Comercial', utm_riesgo: 40, evidencia_tocal: 'Bloqueo de Estado de Pago a EE.CC. sin F30-1 vigente al día 20', estado_blindaje: '100% Blindado (Conforme)' },
 ];
 
 const totalUtmEvitadas = computed(() =>
@@ -721,7 +715,7 @@ function printLaborFineShieldReport() {
     <td>${m.evidencia_tocal}</td>
     <td style="text-align:center"><strong>${m.estado_blindaje}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Certificado de Blindaje ante Fiscalización DT / SEREMI (Tipificador de Multas en UTM) — Obra ${route.params.obraId}</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -745,16 +739,15 @@ function printLaborFineShieldReport() {
     <div><strong>Subgerencia Recursos Humanos</strong><br>Cumplimiento Laboral DT</div>
     <div><strong>Gerencia General TOCAL</strong><br>Resguardo Patrimonial</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const PLANES_IZAJE_RIGGING_PLUMA = [
-  { codigo: 'RIG-01', maniobra_critica: 'Descarga y Posicionamiento en Fosa de Estanque Subterráneo 50 m³ Doble Pared', peso_bruto_ton: 6.8, radio_largo_pluma: 'Radio 8,5 m · Pluma 14,2 m', capacidad_tabla_ton: 9.6, factor_utilizacion_pct: 70.8, controles_terreno: 'Estabilizadores 100% + Almohadillas reparto + Viento < 30 km/h + Rigger exclusivo', estado: 'Aprobado (< 80% Límite) ✓' },
-  { codigo: 'RIG-02', maniobra_critica: 'Izaje de Columnas y Vigas Principales Estructura Marquesina Canopy (Isla Sur/Norte)', peso_bruto_ton: 3.4, radio_largo_pluma: 'Radio 10,0 m · Pluma 18,5 m', capacidad_tabla_ton: 5.2, factor_utilizacion_pct: 65.4, controles_terreno: 'Doble cuerda guía (vientos) + Segregación 360° + Eslingas tetracapa certificadas', estado: 'Aprobado (< 80% Límite) ✓' },
-  { codigo: 'RIG-03', maniobra_critica: 'Descarga de Surtidores Múltiples, Grupo Electrógeno y Tableros Generales', peso_bruto_ton: 1.9, radio_largo_pluma: 'Radio 7,0 m · Pluma 11,0 m', capacidad_tabla_ton: 4.5, factor_utilizacion_pct: 42.2, controles_terreno: 'Yugo separador nivelado + Grilletes Lira FS 5:1 con color del mes vigente', estado: 'Aprobado (< 80% Límite) ✓' },
+  { codigo: 'RIG-01', maniobra_critica: 'Descarga y Posicionamiento en Fosa de Estanque Subterráneo 50 m³ Doble Pared', peso_bruto_ton: 6.8, radio_largo_pluma: 'Radio 8,5 m · Pluma 14,2 m', capacidad_tabla_ton: 9.6, factor_utilizacion_pct: 70.8, controles_terreno: 'Estabilizadores 100% + Almohadillas reparto + Viento < 30 km/h + Rigger exclusivo', estado: 'Aprobado (< 80% Límite) (Conforme)' },
+  { codigo: 'RIG-02', maniobra_critica: 'Izaje de Columnas y Vigas Principales Estructura Marquesina Canopy (Isla Sur/Norte)', peso_bruto_ton: 3.4, radio_largo_pluma: 'Radio 10,0 m · Pluma 18,5 m', capacidad_tabla_ton: 5.2, factor_utilizacion_pct: 65.4, controles_terreno: 'Doble cuerda guía (vientos) + Segregación 360° + Eslingas tetracapa certificadas', estado: 'Aprobado (< 80% Límite) (Conforme)' },
+  { codigo: 'RIG-03', maniobra_critica: 'Descarga de Surtidores Múltiples, Grupo Electrógeno y Tableros Generales', peso_bruto_ton: 1.9, radio_largo_pluma: 'Radio 7,0 m · Pluma 11,0 m', capacidad_tabla_ton: 4.5, factor_utilizacion_pct: 42.2, controles_terreno: 'Yugo separador nivelado + Grilletes Lira FS 5:1 con color del mes vigente', estado: 'Aprobado (< 80% Límite) (Conforme)' },
 ];
 
 function exportRiggingPlanCsv() {
@@ -792,7 +785,7 @@ function printRiggingPlanCertificate() {
     <td style="text-align:right;color:#166534;font-weight:700">${r.factor_utilizacion_pct}% (Máx 80%)</td>
     <td>${r.controles_terreno}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Plan de Izaje Crítico (Rigging Plan ≤ 80% Capacidad) — Obra ${route.params.obraId}</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -817,10 +810,9 @@ function printRiggingPlanCertificate() {
     <div><strong>Experto en Prevención Obra</strong><br>${evaluador.value || 'Asesor PDR TOCAL'}</div>
     <div><strong>Jefe de Terreno / Adm. Obra</strong><br>Autorización Izaje Crítico</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 </script>
 
@@ -835,10 +827,10 @@ function printRiggingPlanCertificate() {
       </div>
       <div class="page-actions">
         <button v-if="data?.week" type="button" class="btn btn-ghost btn-sm" @click="printPdrWeeklyReport">
-          🖨️ Reporte Semanal PDR
+          Reporte Semanal PDR
         </button>
         <button v-if="data?.week" type="button" class="btn btn-ghost btn-sm" @click="exportPdrWeeklyCsv">
-          📥 Exportar PDR (CSV)
+          Exportar PDR (CSV)
         </button>
         <select v-if="data?.weeks?.length" v-model="week" @change="load">
           <option v-for="w in data.weeks" :key="w.id" :value="w.id">
@@ -928,20 +920,18 @@ function printRiggingPlanCertificate() {
         <div class="stack">
           <PageCard title="Evaluación de Cumplimiento MPS" :description="`Semana ${data.week.numero} · Tacómetro oficial de informe semanal`" focal>
             <div style="text-align:center;margin:4px 0 12px">
-              <svg viewBox="0 0 220 130" style="width:100%;max-width:230px;height:auto;margin:0 auto;display:block">
+              <svg viewBox="0 0 220 148" style="width:100%;max-width:230px;height:auto;margin:0 auto;display:block">
                 <path d="M 25 105 A 85 85 0 0 1 110 20" fill="none" stroke="#ef4444" stroke-width="18" stroke-dasharray="6 3" />
                 <path d="M 110 20 A 85 85 0 0 1 178 54" fill="none" stroke="#facc15" stroke-width="18" stroke-dasharray="6 3" />
                 <path d="M 178 54 A 85 85 0 0 1 195 105" fill="none" stroke="#22c55e" stroke-width="18" stroke-dasharray="6 3" />
-                <text x="14" y="108" font-size="9" fill="#64748b" font-weight="700">5%</text>
-                <text x="110" y="12" font-size="9" fill="#ef4444" text-anchor="middle" font-weight="700">50%</text>
-                <text x="188" y="48" font-size="9" fill="#ca8a04" font-weight="700">85%</text>
-                <text x="202" y="116" font-size="9" fill="#16a34a" text-anchor="end" font-weight="700">100%</text>
+                <text x="14" y="120" font-size="10" fill="#64748b" font-weight="700">0%</text>
+                <text x="206" y="120" font-size="10" fill="#16a34a" text-anchor="end" font-weight="700">100%</text>
                 <g :transform="`rotate(${mpsNeedleAngle}, 110, 105)`">
                   <line x1="110" y1="105" x2="110" y2="32" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round" />
                   <polygon points="107,38 110,24 113,38" fill="#0f172a" />
                 </g>
                 <circle cx="110" cy="105" r="6" fill="#0f172a" />
-                <text x="110" y="126" text-anchor="middle" font-size="18" font-weight="800" fill="#0f172a">
+                <text x="110" y="138" text-anchor="middle" font-size="20" font-weight="800" fill="#0f172a">
                   {{ num(data.checklist?.total, 1) }}%
                 </text>
               </svg>
@@ -1007,7 +997,7 @@ function printRiggingPlanCertificate() {
                 <strong>3.8 Simulacro PEE:</strong> {{ cphsAndEmergencyStatus.simulacro38.escenario }} ({{ cphsAndEmergencyStatus.simulacro38.tiempoRespuesta }})
               </div>
               <button type="button" class="btn btn-ghost btn-sm" style="width:100%" @click="printCphsAndEmergencyReport">
-                🖨️ Acta CPHS DS 54 / Simulacro 3.8 (PDF)
+                Acta CPHS DS 54 / Simulacro 3.8 (PDF)
               </button>
             </div>
           </PageCard>
@@ -1024,10 +1014,10 @@ function printRiggingPlanCertificate() {
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <button type="button" class="btn btn-ghost btn-sm" style="flex:1" @click="printEnvironmentalRespelCertificate">
-                  🖨️ Cert. Ambiental (PDF)
+                  Cert. Ambiental (PDF)
                 </button>
                 <button type="button" class="btn btn-ghost btn-sm" @click="exportEnvironmentalRespelCsv">
-                  📥 CSV
+                  CSV
                 </button>
               </div>
             </div>
@@ -1045,10 +1035,10 @@ function printRiggingPlanCertificate() {
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <button type="button" class="btn btn-ghost btn-sm" style="flex:1" @click="printMiperMatrix32Report">
-                  🖨️ Matriz MIPER 3.2 (PDF)
+                  Matriz MIPER 3.2 (PDF)
                 </button>
                 <button type="button" class="btn btn-ghost btn-sm" @click="exportMiperMatrix32Csv">
-                  📥 CSV
+                  CSV
                 </button>
               </div>
             </div>
@@ -1063,10 +1053,10 @@ function printRiggingPlanCertificate() {
           <template #actions>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printLaborFineShieldReport">
-                🖨️ Certificado Blindaje DT / SEREMI (PDF)
+                Certificado Blindaje DT / SEREMI (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportLaborFineShieldCsv">
-                📥 Exportar Matriz UTM (CSV)
+                Exportar Matriz UTM (CSV)
               </button>
             </div>
           </template>
@@ -1074,7 +1064,7 @@ function printRiggingPlanCertificate() {
             <StatTile label="Riesgo Legal Mitigado" :value="`${totalUtmEvitadas} UTM`" :hint="`Valor ref: $ ${num(UTM_VALOR_CLP)} / UTM`" tone="ok" focal />
             <StatTile label="Ahorro Patrimonial (Multas Evitadas)" :value="`$ ${num(totalClpMultasEvitadas)}`" hint="Tramo Mediana Empresa (50–199 trab.)" tone="ok" />
             <StatTile label="Exposición Residual Actual" value="0 UTM ($ 0)" hint="Sin hallazgos críticos abiertos" tone="ok" />
-            <StatTile label="Riesgo Paralización Faena" value="Controlado ✓" hint="5 Pilares Art. 184 CT al día" tone="ok" />
+            <StatTile label="Riesgo Paralización Faena" value="Controlado (Conforme)" hint="5 Pilares Art. 184 CT al día" tone="ok" />
           </div>
           <div class="tbl-wrap">
             <table class="tbl" style="font-size:12.5px">
@@ -1112,10 +1102,10 @@ function printRiggingPlanCertificate() {
           <template #actions>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printRiggingPlanCertificate">
-                🖨️ Imprimir Rigging Plan (PDF)
+                Ver Rigging Plan (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportRiggingPlanCsv">
-                📥 Exportar Planes de Izaje (CSV)
+                Exportar Planes de Izaje (CSV)
               </button>
             </div>
           </template>
@@ -1238,7 +1228,7 @@ function printRiggingPlanCertificate() {
           >
             <template #actions>
               <button type="button" class="btn btn-ghost btn-sm" @click="printDs594AndEmergencyActa">
-                🖨️ Imprimir Acta DS N° 594 y Emergencia (PDF)
+                Ver Acta DS N° 594 y Emergencia (PDF)
               </button>
             </template>
             <div class="tbl-wrap">
@@ -1334,10 +1324,10 @@ function printRiggingPlanCertificate() {
           <template #actions>
             <div v-if="data.safety?.length" style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printMonthlySafetyDs67Certificate">
-                🖨️ Imprimir Certificado DS 67 (PDF)
+                Ver Certificado DS 67 (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportMonthlySafetyDs67Csv">
-                📥 Exportar Serie Mensual (CSV)
+                Exportar Serie Mensual (CSV)
               </button>
             </div>
           </template>
@@ -1643,7 +1633,7 @@ function printRiggingPlanCertificate() {
               class="btn btn-ghost btn-sm"
               @click="exportDs67AccidentsCsv"
             >
-              📥 Exportar Bitácora DIAT y DS 67 (CSV)
+              Exportar Bitácora DIAT y DS 67 (CSV)
             </button>
           </template>
           <details class="create-drawer" style="margin-bottom:14px">
@@ -1754,7 +1744,7 @@ function printRiggingPlanCertificate() {
                     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px">
                       <span class="badge" style="font-size:10.5px">{{ acc.estado_investigacion }}</span>
                       <button type="button" class="btn btn-ghost btn-sm" style="font-size:10.5px;padding:2px 6px" @click="printAccidentInvestigation(acc)">
-                        🖨️ Investigación DIAT
+                        Investigación DIAT
                       </button>
                     </div>
                   </td>

@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { ref, onMounted } from 'vue';
 import { api } from '../lib/api';
 import { date } from '../lib/format';
@@ -95,7 +96,7 @@ function printLegalRetentionMatrixReport() {
     <td>${item.fundamento}</td>
     <td>${item.regla_supresion}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Matriz de Conservación Legal Obligatoria y Derechos ARCO+ (Ley N° 21.719)</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 11.5px; }
@@ -118,10 +119,9 @@ function printLegalRetentionMatrixReport() {
     <div><strong>Jefe de Recursos Humanos y PDR</strong><br>Iván Gajardo / Alejandro Nilo</div>
     <div><strong>Representante Legal Empleador</strong><br>Don Julio Robert Maturana</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 async function load() {
@@ -248,13 +248,13 @@ async function downloadPortability(format = 'json') {
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
         <small class="muted" style="width:100%">Plantillas rápidas de solicitud ARCO+ (1 clic):</small>
         <button type="button" class="btn btn-ghost btn-sm" @click="applyArcoPreset('acceso', 'Solicito copia íntegra de mi carpeta laboral, contratos, anexos por hito, registros de inducción ODI/PTS y entregas de EPP.')">
-          📂 Acceso a Carpeta Laboral y Preventiva
+          Acceso a Carpeta Laboral y Preventiva
         </button>
         <button type="button" class="btn btn-ghost btn-sm" @click="applyArcoPreset('rectificacion', 'Solicito rectificar mi domicilio particular, teléfono y correo electrónico de notificación DT (Ley N° 21.327) en mi Ficha Tocal.')">
-          ✏️ Rectificación de Domicilio / Correo DT
+          Rectificación de Domicilio / Correo DT
         </button>
         <button type="button" class="btn btn-ghost btn-sm" @click="applyArcoPreset('portabilidad', 'Solicito portabilidad electrónica de mis certificados de capacitación, charlas PTS y acreditaciones de obra.')">
-          📦 Portabilidad de Acreditaciones y Cursos
+          Portabilidad de Acreditaciones y Cursos
         </button>
       </div>
       <form @submit.prevent="submit" class="record-form">
@@ -333,10 +333,10 @@ async function downloadPortability(format = 'json') {
       <template #actions>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" class="btn btn-ghost btn-sm" @click="printLegalRetentionMatrixReport">
-            🖨️ Imprimir Política de Conservación (PDF)
+            Ver Política de Conservación (PDF)
           </button>
           <button type="button" class="btn btn-ghost btn-sm" @click="exportLegalRetentionMatrixCsv">
-            📥 Exportar Matriz Legal (CSV)
+            Exportar Matriz Legal (CSV)
           </button>
         </div>
       </template>

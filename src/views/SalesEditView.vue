@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { ref, watch, computed } from 'vue';
 import { useRoute, useRouter, RouterLink } from 'vue-router';
 import { api } from '../lib/api';
@@ -20,28 +21,28 @@ const calcUfDia = ref(38450);
 const CLIENTES_FRECUENTES_TOCAL = [
   {
     key: 'copec',
-    label: '⛽ COPEC S.A.',
+    label: 'COPEC S.A.',
     rut: '99.520.000-7',
     razon_social: 'COMPAÑÍA DE PETRÓLEOS DE CHILE COPEC S.A.',
     rubro: 'eds',
   },
   {
     key: 'aramco',
-    label: '⛽ ARAMCO / ESMAX',
+    label: 'ARAMCO / ESMAX',
     rut: '76.349.890-8',
     razon_social: 'ESMAX DISTRIBUCIÓN SPA (ARAMCO)',
     rubro: 'eds',
   },
   {
     key: 'dona_ignacia',
-    label: '🏬 Inmob. Doña Ignacia',
+    label: 'Inmob. Doña Ignacia',
     rut: '76.812.450-1',
     razon_social: 'INMOBILIARIA E INVERSIONES DOÑA IGNACIA SPA',
     rubro: 'comercial',
   },
   {
     key: 'mop',
-    label: '🛣️ Dirección de Vialidad MOP',
+    label: 'Dirección de Vialidad MOP',
     rut: '61.202.000-0',
     razon_social: 'DIRECCIÓN DE VIALIDAD - MINISTERIO DE OBRAS PÚBLICAS',
     rubro: 'vialidad',
@@ -102,7 +103,7 @@ function printEdpProformaForIto() {
   const obraNom = getVal('obra') || 'Obra en Ejecución TOCAL';
   const win = window.open('', '_blank', 'width=880,height=840');
   if (!win) return;
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Proforma de Facturación Estado de Pago (ITO / Mandante)</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -137,10 +138,9 @@ function printEdpProformaForIto() {
     <div><strong>Facturación y Finanzas TOCAL</strong><br>Casa Matriz Linares</div>
     <div><strong>V°B° ITO / Mandante</strong><br>Conformidad para Facturar en SII</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const base = computed(() => '/ventas/documentos/' + (route.params.pk || 'nuevo'));
@@ -294,7 +294,7 @@ async function remove() {
           Pasar Líquido tras Retención/Anticipo ({{ edpCalcBreakdown.liquidoFacturarUf }} UF) al Formulario
         </button>
         <button type="button" class="btn btn-ghost btn-sm" @click="printEdpProformaForIto">
-          🖨️ Emitir Proforma EDP + Respaldo F30-1 para ITO (PDF)
+          Emitir Proforma EDP + Respaldo F30-1 para ITO (PDF)
         </button>
       </div>
     </PageCard>

@@ -1,4 +1,5 @@
 <script setup>
+import { renderInPdfViewer } from '@/lib/pdfViewer';
 import { computed, ref, watch, onMounted } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { state, can } from '../../../lib/state';
@@ -168,7 +169,7 @@ function printEquipmentCabinPass() {
     <td>${d.fecha_vencimiento || 'Permanente'}</td>
     <td><strong>${d.estado}</strong></td>
   </tr>`).join('') || '<tr><td colspan="3">En proceso de carga documental</td></tr>';
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Hoja de Vida y Pase de Cabina S11 — ${eq.nombre}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -202,10 +203,9 @@ function printEquipmentCabinPass() {
     <div><strong>Experto en Prevención de Obra (APR)</strong><br>V°B° Habilitación S11 en Faena</div>
     <div><strong>Jefe de Terreno / Maquinaria TOCAL</strong><br>Autorización de Operación</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const BITACORA_HOROMETRO_DIESEL_FLOTA = [
@@ -252,7 +252,7 @@ function printHorometroDieselReport() {
     <td style="text-align:right"><strong>UF ${h.costo_mes_uf}</strong></td>
     <td>${h.estado}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Reporte de Horómetros, Consumo Diésel y Costo de Maquinaria — TOCAL</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -276,16 +276,15 @@ function printHorometroDieselReport() {
     <div><strong>Administrativo / Bodeguero de Obra</strong><br>Control Vales de Petróleo Diésel</div>
     <div><strong>Gerencia de Operaciones</strong><br>Mario Poblete Álvarez</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function printCriticalWorkPermitPtw(ptw) {
   const win = window.open('', '_blank', 'width=880,height=860');
   if (!win) return;
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Permiso de Trabajo Crítico (${ptw.codigo}) — ${ptw.permiso}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -310,10 +309,9 @@ function printCriticalWorkPermitPtw(ptw) {
     <div><strong>${ptw.firma_apr || 'Experto en Prevención APR'}</strong><br>Verificación de Controles Críticos en Terreno</div>
     <div><strong>Administrador de Contrato en Obra</strong><br>Toma de Conocimiento y Autorización</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function applyCharla5mPreset(pauta) {
@@ -339,7 +337,7 @@ function printCharla5mAttendanceSheet() {
     <td><code>${w.qr_codigo || ('#' + w.id)}</code></td>
     <td style="height:26px"></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Charla Operacional de 5 Minutos y AST — ${c.fecha}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -367,10 +365,9 @@ function printCharla5mAttendanceSheet() {
     <div><strong>Experto en Prevención de Obra (APR)</strong><br>Revisión AST y Controles en Terreno</div>
     <div><strong>Administrador de Contrato en Obra</strong><br>V°B° Carpeta S11 / DS 44</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function printPtsTripleSignatureDocument(pts) {
@@ -380,7 +377,7 @@ function printPtsTripleSignatureDocument(pts) {
     <td style="text-align:center">${i + 1}</td>
     <td></td><td></td><td></td><td></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Procedimiento de Trabajo Seguro (${pts.codigo}) — ${pts.nombre}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -413,10 +410,9 @@ function printPtsTripleSignatureDocument(pts) {
     <div><strong>Experto en Prevención de Obra (APR)</strong><br>Verificación DS N° 44</div>
     <div><strong>Administrador de Contrato en Obra</strong><br>Archivo Carpeta Prevención</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function exportAnnualGanttCsv() {
@@ -469,7 +465,7 @@ function printAnnualGanttReport() {
       <td style="text-align:right"><strong>${p.porcentaje_avance}%</strong></td>
     </tr>`;
   }).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Carta Gantt Anual de Prevención y Protocolos MINSAL ${g.anio}</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -493,10 +489,9 @@ function printAnnualGanttReport() {
     <div><strong>Revisa: Gerente de Proyectos</strong><br>Gonzalo Castillo</div>
     <div><strong>Aprueba: Gerencia General / Operaciones</strong><br>Mario Poblete Álvarez / Julio Robert Maturana</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const companyDocTypes = computed(() => docTypes.value.filter(t => t.categoria === 'empresa' && t.activo));
@@ -580,7 +575,7 @@ function exportChecklistsCsv() {
 function printSingleChecklistRf12(chk) {
   const win = window.open('', '_blank', 'width=860,height=820');
   if (!win) return;
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Acta de Inspección y Checklist Digital (RF-12) — ${chk.tipo_checklist}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -606,10 +601,9 @@ function printSingleChecklistRf12(chk) {
     <div><strong>Experto en Prevención de Obra (APR)</strong><br>Validación DS N° 44 / S11</div>
     <div><strong>Jefe de Terreno / Administrador Obra</strong><br>Toma de Conocimiento</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function exportSubcontractorsF30Csv() {
@@ -643,7 +637,7 @@ function exportSubcontractorsF30Csv() {
 function printSubcontractorPaymentRelease(sc) {
   const win = window.open('', '_blank', 'width=860,height=820');
   if (!win) return;
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Pase de Liberación de Pago Subcontratista (F30-1) — ${sc.razon_social}</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -670,10 +664,9 @@ function printSubcontractorPaymentRelease(sc) {
     <div><strong>Administrador de Contrato en Obra</strong><br>Conformidad Avance Físico (${sc.obra_nombre})</div>
     <div><strong>Subgerencia Adm. y Finanzas TOCAL</strong><br>Autorización Tesorería / Pago EDP</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function exportS11DeliverablesCsv() {
@@ -733,7 +726,7 @@ function printS11DeliverablesDossier() {
     <td>${ep.norma_certificacion}</td>
     <td><strong>${ep.vigencia}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Dossier Verificador de Entregables S11 MPS — Constructora Tocal Ltda.</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 11.5px; }
@@ -762,10 +755,9 @@ function printS11DeliverablesDossier() {
     <div><strong>Jefe Depto. Prevención Corporativo</strong><br>Alejandro Nilo / Mario Poblete</div>
     <div><strong>ITO Externo / Mandante (${fd.ito_externo || 'MARTHEL'})</strong><br>Recepción Auditoría S11</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function exportMinsalProtocolsCsv() {
@@ -804,7 +796,7 @@ function printMinsalProtocolsReport() {
     <td><strong>${pm.evaluacion_oal}</strong></td>
     <td><strong>${pm.estado}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Programa de Vigilancia Epidemiológica y Ambiental — Protocolos MINSAL</title>
 <style>
   @page { size: A4 landscape; margin: 12mm; }
@@ -828,10 +820,9 @@ function printMinsalProtocolsReport() {
     <div><strong>Especialista Higiene Ocupacional OAL</strong><br>ACHS · Evaluaciones Cualitativas/Cuantitativas</div>
     <div><strong>Gerencia de Operaciones / Representante Legal</strong><br>Respaldo Fiscalización SEREMI de Salud</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 // RF-15: Consulta rápida en terreno
@@ -1051,7 +1042,7 @@ function printDs44ThemeFolderReport(temaCodigo) {
     <td style="text-align:center"><strong>Al día []</strong></td>
   </tr>`).join('');
 
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Carpeta Oficial DS 44 — ${temaLabel}</title>
 <style>
   @page { size: A4 landscape; margin: 10mm; }
@@ -1075,10 +1066,9 @@ function printDs44ThemeFolderReport(temaCodigo) {
     <div><strong>Administrador de Contrato / Obra</strong><br>Custodia Carpeta en Faena</div>
     <div><strong>Representante Legal Empleador</strong><br>Julio Robert Maturana · RUT 76.022.955-5</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 // Bloque 3: Anexo 1 Matriz Cruzada de Auditoría Mandantes (MPS COPEC / Aramco) y Subcontratistas F30 / F30-1
@@ -1202,7 +1192,7 @@ function printMpsAnexo1Matrix() {
     <td style="text-align:center">${r.c_3_8_emergencia}</td>
     <td style="text-align:right"><strong>${r.porcentaje_cumplimiento}%</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Anexo 1 Matriz Cruzada de Verificación Documental S11 MPS</title>
 <style>
   @page { size: A4 landscape; margin: 10mm; }
@@ -1234,28 +1224,24 @@ function printMpsAnexo1Matrix() {
     <div><strong>Administrador de Contrato en Obra</strong><br>Revisión Documental Semanal</div>
     <div><strong>ITO Externo / Mandante (${fd.ito_externo || 'MARTHEL'})</strong><br>Conformidad Anexo 1 S11</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function printDossierReport() {
-  const d = dossierData.value;
-  if (!d?.capitulos_fuf_ds44?.length) {
-    window.print();
-    return;
-  }
-  const win = window.open('', '_blank', 'width=960,height=880');
+  const d = dossierData.value || {};
+  const caps = d.capitulos_fuf_ds44 || [];
+  const win = window.open('', '_blank', 'width=1120,height=860');
   if (!win) return;
-  const rowsHtml = d.capitulos_fuf_ds44.map(cap => `<tr>
+  const rowsHtml = caps.length ? caps.map(cap => `<tr>
     <td><code>${cap.codigo}</code></td>
     <td><strong>${cap.norma}</strong></td>
     <td><strong>${cap.titulo}</strong><br><small>${cap.descripcion}</small></td>
     <td>${cap.evidencia}</td>
     <td><strong>${cap.estado === 'cumple' ? 'Al día ' : cap.estado}</strong></td>
-  </tr>`).join('');
-  win.document.write(`<!doctype html>
+  </tr>`).join('') : '<tr><td colspan="5" style="text-align:center;padding:16px">Sin capítulos registrados</td></tr>';
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Dossier Oficial de Cumplimiento y Fiscalización FUF / DS N° 44 — Constructora Tocal Ltda.</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 11.5px; }
@@ -1278,10 +1264,9 @@ function printDossierReport() {
     <div><strong>Administración de Contrato en Obra</strong><br>Verificación en Terreno</div>
     <div><strong>Representante Legal Empleador</strong><br>Don Julio Robert Maturana · RUT 76.022.955-5</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 function exportAchsCitations60dCsv() {
@@ -1322,7 +1307,7 @@ function printAchsCitations60dOrder() {
     <td><strong>${cit.urgencia} (${cit.dias_restantes}d)</strong></td>
     <td>${cit.organismo_sugerido}</td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Orden de Citación a Exámenes Ocupacionales ACHS (Ítem 2.14 S11 — Preaviso 60 Días)</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -1345,10 +1330,9 @@ function printAchsCitations60dOrder() {
     <div><strong>Jefe de Recursos Humanos</strong><br>Iván Gajardo · Coordinación Permisos</div>
     <div><strong>Recepción Agencia ACHS</strong><br>Salud Ocupacional Ley N° 16.744</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 const POLIZAS_SEGUROS_OBRA_1_3 = [
@@ -1389,7 +1373,7 @@ function printCorporateInsurancesReport() {
     <td>${s.vigencia}</td>
     <td><strong>${s.beneficiario_endoso}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Certificado de Vigencia de Pólizas Todo Riesgo Construcción (CAR) y RC (Ítem 1.3 S11)</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -1405,10 +1389,9 @@ function printCorporateInsurancesReport() {
     <thead><tr><th>Código</th><th>Póliza Exigida (Estándar S11 / Contrato)</th><th>Compañía</th><th>Cobertura UF</th><th>Vigencia</th><th>Estado Endoso</th></tr></thead>
     <tbody>${rowsHtml}</tbody>
   </table>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 async function loadChecklists() {
@@ -1508,7 +1491,7 @@ function printFieldClearanceReport() {
     <td style="text-align:center">${w.epp?.vigentes ?? 0}/${w.epp?.total_obligatorios ?? 0}</td>
     <td><strong>${w.estado_label}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Reporte de Habilitación en Terreno y Cobertura PTS (RF-07 / RF-15)</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 11.5px; }
@@ -1537,10 +1520,9 @@ function printFieldClearanceReport() {
     <div><strong>Experto en Prevención de Obra (APR)</strong><br>Constructora Tocal Ltda.</div>
     <div><strong>ITO / Mandante</strong><br>Control Acreditación S11</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 
 async function loadDossier() {
@@ -1917,7 +1899,7 @@ function printCalibrationRiggingCertificate() {
     <td><strong>${c.vigencia_calibracion}</strong></td>
     <td><strong>${c.estado}</strong></td>
   </tr>`).join('');
-  win.document.write(`<!doctype html>
+  win.document.write(renderInPdfViewer(`<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Certificado de Calibración Metrológica de Instrumentos y Elementos de Izaje — Constructora Tocal Ltda.</title>
 <style>
   body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
@@ -1940,10 +1922,9 @@ function printCalibrationRiggingCertificate() {
     <div><strong>Jefe de Maquinaria y Equipos</strong><br>Control de Aparejos e Izaje</div>
     <div><strong>Inspección Técnica de Obra (ITO)</strong><br>Validación de Certificados</div>
   </div>
-</body></html>`);
+</body></html>`));
   win.document.close();
   win.focus();
-  win.print();
 }
 </script>
 
@@ -2125,7 +2106,7 @@ function printCalibrationRiggingCertificate() {
             style="padding:12px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:12.5px"
           >
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <strong>️ {{ comp.organismo }}</strong>
+              <strong> {{ comp.organismo }}</strong>
               <span class="badge" style="background:#dcfce7;color:#166534;font-weight:700">{{ comp.estado }}</span>
             </div>
             <div style="margin-top:4px">{{ comp.documento }}</div>
@@ -2158,7 +2139,7 @@ function printCalibrationRiggingCertificate() {
                 <td style="padding:8px"><span class="badge" style="background:#dcfce7;color:#166534;font-weight:700">{{ pts.estado }}</span></td>
                 <td style="padding:8px;text-align:right">
                   <button type="button" class="btn btn-ghost btn-sm" style="font-size:11px;padding:2px 8px" @click="printPtsTripleSignatureDocument(pts)">
-                    ️ PTS + Hoja Difusión
+                     PTS + Hoja Difusión
                   </button>
                 </td>
               </tr>
@@ -2198,7 +2179,7 @@ function printCalibrationRiggingCertificate() {
             <h3 style="margin:0;font-size:14px">Pólizas de Seguro Todo Riesgo Construcción (`CAR`), Responsabilidad Civil y Equipo Móvil (`Ítem 1.3 S11`)</h3>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printCorporateInsurancesReport">
-                ️ Imprimir Dossier Pólizas CAR/RC (PDF)
+                 Ver Dossier Pólizas CAR/RC (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportCorporateInsurancesCsv">
                  Exportar Pólizas (CSV)
@@ -2245,7 +2226,7 @@ function printCalibrationRiggingCertificate() {
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printHorometroDieselReport">
-              ️ Reporte Horómetros y Diésel (PDF)
+               Reporte Horómetros y Diésel (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportHorometroDieselCsv">
                Exportar Horómetros (CSV)
@@ -2364,7 +2345,7 @@ function printCalibrationRiggingCertificate() {
                   {{ formatStatusLabel(equipmentCompliance.estado_global) }}
                 </span>
                 <button type="button" class="btn btn-ghost btn-sm" @click="printEquipmentCabinPass">
-                  ️ Hoja de Vida / Pase Cabina
+                   Hoja de Vida / Pase Cabina
                 </button>
               </div>
             </div>
@@ -2526,7 +2507,7 @@ function printCalibrationRiggingCertificate() {
       <div v-if="mpsAuditData?.permisos_trabajo_critico_ptw?.length" class="card stack-sm" style="padding:18px;border-left:4px solid #dc2626">
         <div>
           <div class="eyebrow">ÍTEM 4.2 TERRENO · SISTEMA DE PERMISOS DE TRABAJO CRÍTICO (PTW)</div>
-          <h3 style="margin:2px 0 0">️ Matriz de Permisos de Trabajo Crítico en Obra (Validación Supervisor + Prevencionista APR)</h3>
+          <h3 style="margin:2px 0 0"> Matriz de Permisos de Trabajo Crítico en Obra (Validación Supervisor + Prevencionista APR)</h3>
           <p class="muted" style="margin:4px 0 0;font-size:12.5px">
             Exigencia normativa del ítem 4.2 MPS: Toda tarea de alto riesgo requiere autorización previa en terreno mediante Permiso de Trabajo (PTW) y AST firmado.
           </p>
@@ -2554,7 +2535,7 @@ function printCalibrationRiggingCertificate() {
                 <td style="padding:8px">{{ ptw.vigencia }}</td>
                 <td style="padding:8px;text-align:right">
                   <button type="button" class="btn btn-ghost btn-sm" style="font-size:11px;padding:2px 8px" @click="printCriticalWorkPermitPtw(ptw)">
-                    ️ Emitir PTW Terreno
+                     Emitir PTW Terreno
                   </button>
                 </td>
               </tr>
@@ -2634,7 +2615,7 @@ function printCalibrationRiggingCertificate() {
                   <td><small>{{ chk.hallazgos || 'Sin hallazgos' }} {{ chk.medidas_correctivas ? `— Acción: ${chk.medidas_correctivas}` : '' }}</small></td>
                   <td style="text-align:right">
                     <button type="button" class="btn btn-ghost btn-sm" style="font-size:11px;padding:2px 8px" @click="printSingleChecklistRf12(chk)">
-                      ️ Acta RF-12
+                       Acta RF-12
                     </button>
                   </td>
                 </tr>
@@ -2655,7 +2636,7 @@ function printCalibrationRiggingCertificate() {
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printCalibrationRiggingCertificate">
-              ️ Certificado Metrología e Izaje (PDF)
+               Certificado Metrología e Izaje (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportCalibrationRiggingCsv">
                Exportar Calibraciones (CSV)
@@ -2750,7 +2731,7 @@ function printCalibrationRiggingCertificate() {
               {{ saving ? 'Registrando asistencia…' : `Guardar Charla / AST para ${charlaForm.trabajador_ids.length} trabajador(es)` }}
             </button>
             <button type="button" class="btn btn-ghost" @click="printCharla5mAttendanceSheet">
-              ️ Imprimir Hoja Charla 5M + AST con Nómina de Cuadrilla (PDF)
+               Ver Hoja Charla 5M + AST con Nómina de Cuadrilla (PDF)
             </button>
           </div>
         </form>
@@ -2810,7 +2791,7 @@ function printCalibrationRiggingCertificate() {
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printFieldClearanceReport">
-              ️ Imprimir Nómina Terreno y PTS (PDF)
+               Ver Nómina Terreno y PTS (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportFieldClearanceCsv">
                Exportar Semáforo Terreno (CSV)
@@ -2890,7 +2871,7 @@ function printCalibrationRiggingCertificate() {
               <option v-for="o in obras" :key="o.id" :value="o.id">Obra: {{ o.nombre }}</option>
             </select>
             <button type="button" class="btn btn-ghost btn-sm" @click="printDossierReport">
-              Imprimir Informe Oficial FUF / DS 44 (PDF)
+              Ver Informe Oficial FUF / DS 44 (PDF)
             </button>
             <button type="button" class="btn btn-primary btn-sm" @click="documentsApi.exportComplianceCsv(companyId, { obra_id: dossierObraFilter || undefined })">
               Exportar planilla de fiscalización (CSV)
@@ -2948,7 +2929,7 @@ function printCalibrationRiggingCertificate() {
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printDs44ThemeFolderReport(ds44TemaFilter)">
-                Imprimir Carpeta en PDF
+                Ver Carpeta (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportDs44CatalogCsv">
                 Exportar Índice Completo (CSV)
@@ -3242,7 +3223,7 @@ function printCalibrationRiggingCertificate() {
               <option v-for="o in obras" :key="o.id" :value="o.id">{{ o.nombre }}</option>
             </select>
             <button type="button" class="btn btn-ghost btn-sm" @click="printMpsAnexo1Matrix">
-              ️ Imprimir Sábana Anexo 1 MPS (PDF)
+               Ver Sábana Anexo 1 MPS (PDF)
             </button>
             <button type="button" class="btn btn-primary btn-sm" @click="exportMpsCsv">
               Exportar Anexo 1 MPS (CSV / Excel)
@@ -3412,7 +3393,7 @@ function printCalibrationRiggingCertificate() {
                       style="font-size:11px;padding:2px 6px"
                       @click="printSubcontractorPaymentRelease(sc)"
                     >
-                      ️ Pase Pago EDP
+                       Pase Pago EDP
                     </button>
                   </div>
                 </td>
@@ -3440,7 +3421,7 @@ function printCalibrationRiggingCertificate() {
               {{ mpsAuditData.alerta_cphs_2_20.glosa }}
             </span>
             <button type="button" class="btn btn-ghost btn-sm" @click="printS11DeliverablesDossier">
-              ️ Imprimir Dossier S11 (PDF)
+               Ver Dossier S11 (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportS11DeliverablesCsv">
                Exportar S11 y Anexo 2 (CSV)
@@ -3554,7 +3535,7 @@ function printCalibrationRiggingCertificate() {
             <h3 style="margin:0;font-size:14px">Programas de Vigilancia Epidemiológica y Ambiental — Protocolos MINSAL / SEREMI de Salud</h3>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printMinsalProtocolsReport">
-                ️ Imprimir Informe MINSAL (PDF)
+                 Ver Informe MINSAL (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportMinsalProtocolsCsv">
                  Exportar Matriz MINSAL (CSV)
@@ -3598,7 +3579,7 @@ function printCalibrationRiggingCertificate() {
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-ghost btn-sm" @click="printAnnualGanttReport">
-              ️ Imprimir Carta Gantt Anual (PDF)
+               Ver Carta Gantt Anual (PDF)
             </button>
             <button type="button" class="btn btn-ghost btn-sm" @click="exportAnnualGanttCsv">
                Exportar Carta Gantt (CSV)
@@ -3662,7 +3643,7 @@ function printCalibrationRiggingCertificate() {
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button type="button" class="btn btn-ghost btn-sm" @click="printAchsCitations60dOrder">
-                ️ Emitir Orden de Citación ACHS (PDF)
+                 Emitir Orden de Citación ACHS (PDF)
               </button>
               <button type="button" class="btn btn-ghost btn-sm" @click="exportAchsCitations60dCsv">
                  Exportar Nómina ACHS (CSV)
