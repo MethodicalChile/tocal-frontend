@@ -1,0 +1,703 @@
+/* Tokens Tocal: color, tipografía, radios y motion. Las capas se declaran antes de Tailwind para que legacy.css quede bajo las utilidades. */
+@layer theme, base, legacy, components, utilities;
+
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./legacy.css" layer(legacy);
+
+@custom-variant dark (&:is(.dark *));
+
+/* Clases legacy que comparten nombre con utilidades de Tailwind y no deben generarlas. */
+@source not inline("container table collapse");
+
+@font-face {
+  font-family: "Geist";
+  src: url("/fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("/fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
+
+  /* Escala productiva: 12 / 14 / 16 / 20 / 28 / 32 / 42. sm y base comparten 14 px. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.375rem;
+  --text-md: 1rem;
+  --text-md--line-height: 1.5rem;
+  --text-lg: 1rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.25rem;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 2.5rem;
+  --text-4xl: 2.625rem;
+  --text-4xl--line-height: 3.125rem;
+
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 600;
+
+  /* Tiles y tarjetas en 4 px, controles en 4 px, tags en 2. */
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 4px;
+
+  /* Planos por defecto: solo lo que flota lleva sombra (popover, dialog, sheet). */
+  --shadow-2xs: 0 0 #0000;
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 4px 12px -2px rgb(26 26 26 / 0.10), 0 1px 3px rgb(26 26 26 / 0.06);
+  --shadow-lg: 0 8px 14px -4px rgb(26 26 26 / 0.14), 0 2px 4px rgb(26 26 26 / 0.06);
+  --shadow-xl: 0 8px 14px -4px rgb(26 26 26 / 0.14), 0 2px 4px rgb(26 26 26 / 0.06);
+
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --default-transition-duration: 100ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+
+  --color-brand-orange: var(--brand-orange);
+  --color-brand-graphite: var(--brand-graphite);
+  --color-brand-steel: var(--brand-steel);
+  --color-brand-concrete: var(--brand-concrete);
+  --color-link: var(--link);
+  --color-naranjo: var(--naranjo);
+  --color-naranjo-hover: var(--naranjo-hover);
+  --color-naranjo-ink: var(--naranjo-ink);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-layer-hover: var(--layer-hover);
+  --color-tag: var(--tag);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-muted-fg: var(--muted-fg);
+  --color-ok: var(--ok-text);
+  --color-warn: var(--warn-ink);
+  --color-bad: var(--bad-text);
+  --color-bad-ink: var(--bad-ink);
+  --color-ok-ink: var(--ok-ink);
+  --color-info: var(--sky);
+  --color-sev-ok: var(--ok);
+  --color-sev-warn: var(--warn);
+  --color-sev-high: var(--sev-high);
+  --color-sev-bad: var(--bad);
+  --color-chart-previo: var(--chart-previo);
+  --color-grafito: var(--grafito);
+  --color-neutral-dot: var(--neutral-dot);
+  --color-on-solid: var(--on-solid);
+  --color-d-avance: var(--d-avance);
+  --color-d-prevencion: var(--d-prevencion);
+  --color-d-finanzas: var(--d-finanzas);
+  --color-d-personas: var(--d-personas);
+  --color-d-calidad: var(--d-calidad);
+  --color-d-gerencia: var(--d-gerencia);
+}
+
+/* Variables de shadcn-vue mapeadas a los tokens Tocal. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+  color-scheme: light;
+
+  /* Marca Tocal. El naranjo es el único acento; los grises del logo son la base de los neutros. */
+  --brand-orange: #f26b21;
+  --brand-graphite: #3a3a3a;
+  --brand-steel: #56565b;
+  --brand-concrete: #89898d;
+  --logo-word: var(--brand-graphite);
+
+  /* Superficies hormigón y grafito: capas con neutros cálidos. */
+  --canvas: #efebe5;
+  --canvas-2: #efebe5;
+  --canvas-3: #e2dcd2;
+  --surface: #fffdfa;
+  --surface-2: #f6f2ec;
+  --layer-hover: #f3eee6;
+  --panel: #efebe5;
+  --card: #fffdfa;
+  --focal: #f6f2ec;
+  --focal-border: #e5ded3;
+  --focal-muted: #e8e1d7;
+  /* Relleno de tag (gris 20, sin borde) y de pistas de barras. */
+  --muted: #e8e1d7;
+  --tag: #ede7de;
+  --muted-2: #f6f2ec;
+  --border: #e5ded3;
+  --border-strong: #cbc2b4;
+  /* Línea inferior de los campos. */
+  --input: #968b7d;
+
+  /* Texto: grises (text-primary, text-secondary, text-helper). */
+  --fg: #201c18;
+  --fg-hover: #2e2924;
+  --fg-2: #423c35;
+  --muted-fg: #6b6257;
+  --subtle-fg: #857b6f;
+  --on-solid: #ffffff;
+
+  /* Acento único: acción primaria y foco. #f26b21 sobre blanco da 3,0:1: el texto de enlace usa --link (5,5:1). */
+  --naranjo: var(--brand-orange);
+  --naranjo-hover: #dc5c15;
+  --naranjo-ink: #b14a0f;
+  --link: var(--naranjo-ink);
+
+  /* Estados. El color va en puntos, iconos, barras y texto; nunca en el fondo de un contenedor. */
+  --ambar: #b28600;
+  --grafito: var(--brand-graphite);
+  --gris: #958a7c;
+  --neutral-dot: #b3a99b;
+  --row-fresh: #fbf1d2;
+  --ok: #198038;
+  --ok-text: #198038;
+  --ok-ink: #0e6027;
+  --warn: #f1c21b;
+  --warn-ink: #8e6a00;
+  --sev-high: #ff832b;
+  --bad: #da1e28;
+  /* Texto rojo más oscuro que --bad: AA (≥ 4,5:1) sobre las superficies cálidas. */
+  --bad-text: #c0171f;
+  --bad-ink: #a2191f;
+  --sky: #0043ce;
+  --verde: #198038;
+  --verde-oscuro: #0e6027;
+
+  /* Gráficos: ejes y grilla en grises; naranjo solo para la serie del año en curso o la acción. */
+  --chart-1: var(--brand-orange);
+  --chart-2: #5c544a;
+  --chart-3: #9a8f81;
+  --chart-4: #423c35;
+  --chart-previo: #d2c9bc;
+  --chart-reciente: #5c544a;
+  --chart-grid: #e5ded3;
+  --chart-axis: #cbc2b4;
+  --spark: #ad9f8e;
+  /* Rubro (tipo de obra) en ventas: un color por rubro en chips, leyenda y barras; Otros en gris. */
+  --rubro-energia: #0043ce;
+  --rubro-comercial: #009d9a;
+  --rubro-industrial: #b28600;
+  --rubro-urbanizacion: #9f1853;
+  --rubro-educacional: #198038;
+  --rubro-otros: #8d8d8d;
+
+  /* Serie principal de un gráfico según su tema. -ink es la variante para cifras en texto (AA sobre blanco). */
+  --d-avance: #2e6ea6;
+  --d-avance-ink: #245a8a;
+  --d-prevencion: #009d9a;
+  --d-prevencion-ink: #005d5d;
+  --d-finanzas: #c07f12;
+  --d-finanzas-ink: #8a5a08;
+  --d-personas: #0072c3;
+  --d-personas-ink: #00539a;
+  --d-calidad: #9f1853;
+  --d-calidad-ink: #9f1853;
+  --d-gerencia: #198038;
+  --d-gerencia-ink: #0e6027;
+
+  /* Color por obra (lib/palette.js asigna uno por obra). */
+  --obra-1: #2e6ea6;
+  --obra-2: #13695c;
+  --obra-3: #c07f12;
+  --obra-4: #a33e5d;
+  --obra-5: #4f7d2c;
+  --obra-6: #5f54a0;
+
+  /* Años anteriores en los comparativos de finanzas: el pasado en ámbar y el antepasado apagado. */
+  --fin-anio-1: var(--d-finanzas);
+  --fin-anio-2: #dcc39b;
+
+  /* Color por cargo (avatares y donut de dotación). */
+  --cargo-1: #b28600;
+  --cargo-2: #005d5d;
+  --cargo-3: #198038;
+  --cargo-4: #002d9c;
+  --cargo-5: #8a3800;
+  --cargo-6: #9f1853;
+  --cargo-7: #012749;
+
+  /* shadcn-vue */
+  --background: var(--canvas);
+  --foreground: var(--fg);
+  --card-foreground: var(--fg);
+  --popover: var(--surface);
+  --popover-foreground: var(--fg);
+  --primary: var(--naranjo);
+  /* Tinta oscura sobre naranjo: 5,7:1 (AA). Blanco sobre #f26b21 da 3,0:1. */
+  --primary-foreground: #1c1c1d;
+  --secondary: var(--muted);
+  --secondary-foreground: var(--fg);
+  --muted-foreground: var(--muted-fg);
+  --accent: var(--surface-2);
+  --accent-foreground: var(--fg);
+  --destructive: var(--bad-text);
+  --ring: var(--naranjo);
+  --radius: 0.25rem;
+  /* Sidebar: blanco cálido en claro, grafito en oscuro. Ítem activo con barra izquierda naranja de 3 px. */
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--fg-2);
+  --sidebar-primary: var(--naranjo);
+  --sidebar-primary-foreground: #1c1c1d;
+  --sidebar-accent: var(--surface-2);
+  --sidebar-accent-foreground: var(--fg);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--naranjo);
+
+  /* Espaciado base 4 */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* Radios legacy (4 px) */
+  --radius-control: 4px;
+  --radius-tile: 10px;
+  --radius-card: 10px;
+  --radius-full: 999px;
+
+  /* Controles de 32px, 28 en tablas, 36 grandes */
+  --control-h: 2rem;
+  --control-h-sm: 1.75rem;
+  --control-h-lg: 2.25rem;
+  --row-h: 36px;
+  --row-h-compact: 32px;
+  --row-h-media: 44px;
+  --ring-focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--naranjo);
+
+  --shadow-card: 0 1px 2px rgb(56 40 24 / 0.06), 0 2px 8px -2px rgb(56 40 24 / 0.06);
+  --shadow-card-hover: none;
+  --shadow-btn: none;
+  --shadow-pop: 0 4px 12px -2px rgb(26 26 26 / 0.10), 0 1px 3px rgb(26 26 26 / 0.06);
+  --shadow-dialog: 0 8px 14px -4px rgb(26 26 26 / 0.14), 0 2px 4px rgb(26 26 26 / 0.06);
+
+  /* Motion */
+  --dur-1: 100ms;
+  --dur-2: 160ms;
+  --dur-3: 220ms;
+  --dur-fast: 100ms;
+  --dur: 160ms;
+  --dur-slow: 220ms;
+
+  /* Layout */
+  --sidebar-w: 15rem;
+  --sidebar-collapsed-w: 3.5rem;
+  --topbar-h: 3rem;
+  --shell-gap: 0px;
+  --content-max: 1440px;
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Capas oscuras (g100): página #161616, tile #262626, capa interna #393939. */
+  --brand-orange: #f47a36;
+  --logo-word: var(--fg);
+
+  --canvas: #181512;
+  --canvas-2: #181512;
+  --canvas-3: #3a342e;
+  --surface: #221e1a;
+  --surface-2: #2d2823;
+  --layer-hover: #2f2a25;
+  --panel: #2b2722;
+  --card: #221e1a;
+  --focal: #2d2823;
+  --focal-border: #353029;
+  --focal-muted: #38322c;
+  --muted: #38322c;
+  --tag: #38322c;
+  --muted-2: #2f2a25;
+  --border: #353029;
+  --border-strong: #4d463e;
+  --input: #746b62;
+
+  --fg: #f4efe8;
+  --fg-hover: #ffffff;
+  --fg-2: #ddd4c8;
+  --muted-fg: #b0a597;
+  --subtle-fg: #998e80;
+  --on-solid: #161616;
+
+  --naranjo: var(--brand-orange);
+  --naranjo-hover: #f68c50;
+  --naranjo-ink: #f8a26f;
+
+  --ambar: #d2a106;
+  --grafito: #c6c6c6;
+  --gris: #8a7f72;
+  --neutral-dot: #6e655b;
+  --row-fresh: #332a17;
+  --ok: #42be65;
+  --ok-text: #6fdc8c;
+  --ok-ink: #6fdc8c;
+  --warn: #f1c21b;
+  --warn-ink: #f1c21b;
+  --sev-high: #ff832b;
+  --bad: #fa4d56;
+  --bad-text: #ff8389;
+  --bad-ink: #ff8389;
+  --sky: #78a9ff;
+  --verde: #6fdc8c;
+  --verde-oscuro: #6fdc8c;
+
+  --chart-1: var(--brand-orange);
+  --chart-2: #b0a597;
+  --chart-3: #8a7f72;
+  --chart-4: #d0c6b9;
+  --chart-previo: #4d463e;
+  --chart-reciente: #b0a597;
+  --chart-grid: #353029;
+  --chart-axis: #4d463e;
+  --spark: #8a7f72;
+  --rubro-energia: #78a9ff;
+  --rubro-comercial: #08bdba;
+  --rubro-industrial: #d2a106;
+  --rubro-urbanizacion: #ff7eb6;
+  --rubro-educacional: #6fdc8c;
+  --rubro-otros: #8d8d8d;
+
+  /* Temas y obras en oscuro: la paleta categórica oscura. */
+  --d-avance: #6aa8de;
+  --d-avance-ink: #9cc6ec;
+  --d-prevencion: #08bdba;
+  --d-prevencion-ink: #3ddbd9;
+  --d-finanzas: #e0a43c;
+  --d-finanzas-ink: #f0c06a;
+  --d-personas: #33b1ff;
+  --d-personas-ink: #82cfff;
+  --d-calidad: #ff7eb6;
+  --d-calidad-ink: #ffafd2;
+  --d-gerencia: #6fdc8c;
+  --d-gerencia-ink: #a7f0ba;
+
+  --obra-1: #6aa8de;
+  --obra-2: #3fb8a2;
+  --obra-3: #e0a43c;
+  --obra-4: #e07a99;
+  --obra-5: #8cc265;
+  --obra-6: #9b90e0;
+
+  --fin-anio-1: var(--d-finanzas);
+  --fin-anio-2: #6e6047;
+
+  --cargo-1: #d2a106;
+  --cargo-2: #08bdba;
+  --cargo-3: #6fdc8c;
+  --cargo-4: #4589ff;
+  --cargo-5: #ba4e00;
+  --cargo-6: #ff7eb6;
+  --cargo-7: #bae6ff;
+
+  --primary-foreground: #161616;
+  --sidebar-primary-foreground: #161616;
+
+  --shadow-pop: 0 4px 12px -2px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
+  --shadow-dialog: 0 8px 14px -4px rgb(0 0 0 / 0.6), 0 2px 4px rgb(0 0 0 / 0.4);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+    outline-color: color-mix(in srgb, var(--color-ring) 50%, transparent);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    font-synthesis: none;
+  }
+
+  body {
+    min-width: 320px;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-size: var(--text-base);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  code,
+  kbd,
+  samp,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Color de datos de un bloque: .dom-* fijan --dom y --dom-ink para text-dom, bg-dom y fill-dom. */
+@layer components {
+  .dom-avance { --dom: var(--d-avance); --dom-ink: var(--d-avance-ink); }
+  .dom-prevencion { --dom: var(--d-prevencion); --dom-ink: var(--d-prevencion-ink); }
+  .dom-finanzas { --dom: var(--d-finanzas); --dom-ink: var(--d-finanzas-ink); }
+  .dom-personas { --dom: var(--d-personas); --dom-ink: var(--d-personas-ink); }
+  .dom-calidad { --dom: var(--d-calidad); --dom-ink: var(--d-calidad-ink); }
+  .dom-gerencia { --dom: var(--d-gerencia); --dom-ink: var(--d-gerencia-ink); }
+  .dom-marca { --dom: var(--naranjo); --dom-ink: var(--naranjo-ink); }
+  .dom-bad { --dom: var(--bad); --dom-ink: var(--bad-text); }
+}
+
+@utility text-dom { color: var(--dom-ink, var(--dom, var(--fg))); }
+@utility fill-dom { color: var(--dom, var(--fg)); }
+@utility bg-dom { background-color: var(--dom, var(--fg)); }
+
+/* Campo: fondo de la capa siguiente y línea inferior. --field se hereda: cada capa fija el de sus hijos. */
+@layer base {
+  :root,
+  #main {
+    --field: var(--surface);
+  }
+  .bg-card,
+  .bg-surface,
+  .bg-popover,
+  .bg-sidebar,
+  [role="dialog"],
+  [data-slot="card"],
+  .card {
+    --field: var(--surface-2);
+  }
+}
+@utility bg-field { background-color: var(--field, var(--surface-2)); }
+
+/* Tag: relleno gris sin borde y texto oscuro. */
+@utility tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.25rem;
+  padding-inline: 0.5rem;
+  border-radius: 999px;
+  background-color: var(--tag);
+  color: var(--fg);
+  font-size: 0.75rem;
+  line-height: 1;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* Notificación en línea: fondo de capa neutro, texto neutro y un punto de 8 px con el color de la severidad. */
+@utility notice {
+  padding: 0.5rem 0.75rem;
+  background-color: var(--surface-2);
+  color: var(--fg);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  &::before {
+    content: '';
+    display: inline-block;
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: 0.5rem;
+    border-radius: 999px;
+    background-color: var(--notice, var(--border-strong));
+    vertical-align: 0.0625rem;
+  }
+}
+@utility notice-bad { --notice: var(--bad); }
+@utility notice-warn { --notice: var(--warn); }
+@utility notice-ok { --notice: var(--ok); }
+@utility notice-info { --notice: var(--sky); }
+
+/* Cifras: tabulares y sin tracking (antes "93,3 %" se veía espaciado). */
+@layer base {
+  .tabular-nums,
+  .font-mono,
+  .display {
+    letter-spacing: 0;
+  }
+}
+
+/* Cifras (font-mono + tabular-nums) en Geist Sans con dígitos tabulares; la mono separaba los caracteres. */
+@layer utilities {
+  .font-mono.tabular-nums,
+  .tabular-nums .font-mono {
+    font-family: var(--font-sans);
+  }
+}
+
+/* Movimiento: ease enfático (cubic-bezier(.16, 1, .3, 1)) para entradas y datos. */
+:root {
+  --ease-emph: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Barra lateral en grafito (tema oscuro). Se definen --x y --color-x porque Tailwind lee --color-x. */
+.dark [data-sidebar='sidebar'] {
+  --surface: #12100e; --color-surface: #12100e;
+  --surface-2: #2c2824; --color-surface-2: #2c2824;
+  --layer-hover: #2c2824; --color-layer-hover: #2c2824;
+  --card: #26221e; --color-card: #26221e;
+  --muted: #302b26; --color-muted: #302b26;
+  --tag: #302b26; --color-tag: #302b26;
+  --border: #2a2521; --color-border: #2a2521;
+  --fg: #f6f1ea; --color-fg: #f6f1ea;
+  --fg-2: #d6cdc1; --color-fg-2: #d6cdc1;
+  --muted-fg: #9d9284; --color-muted-fg: #9d9284;
+  --foreground: #f6f1ea; --color-foreground: #f6f1ea;
+  --muted-foreground: #9d9284; --color-muted-foreground: #9d9284;
+  --logo-word: #f6f1ea;
+  background-color: var(--sidebar);
+}
+.dark {
+  --sidebar: #12100e;
+  --sidebar-foreground: #d6cdc1;
+  --sidebar-accent: #2c2824;
+  --sidebar-accent-foreground: #f6f1ea;
+  --sidebar-border: #2a2521;
+}
+
+/* Profundidad: las cajas del contenido (borde y radio de tarjeta) llevan sombra suave. */
+@layer components {
+  main :where(.rounded-lg.border) {
+    box-shadow: var(--shadow-card);
+  }
+}
+
+/* Tarjeta con hover: el hairline pasa a gris fuerte y sube 1 px en 150 ms. */
+@utility card-lift {
+  transition: border-color 150ms var(--ease-emph), transform 150ms var(--ease-emph);
+  &:hover {
+    border-color: var(--border-strong);
+    transform: translateY(-1px);
+  }
+}
+
+/* Fila de tabla bajo el mouse: capa de hover, opaca para que la primera columna fija no quede transparente. */
+@utility bg-row-hover {
+  background-color: var(--layer-hover);
+}
+
+/* Registro recién creado: entra con fondo ámbar que se desvanece en 1,2 s. */
+@keyframes row-fresh {
+  from { background-color: var(--row-fresh); }
+  to { background-color: transparent; }
+}
+
+/* Ítem completado: el tachado aparece en 200 ms (el color de la línea pasa de transparente al del texto). */
+.strike-done {
+  text-decoration-line: line-through;
+  text-decoration-color: transparent;
+  transition: text-decoration-color 200ms var(--ease-emph), color 200ms var(--ease-emph);
+}
+.strike-done[data-done='true'] {
+  text-decoration-color: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  tr.row-fresh > td,
+  li.row-fresh {
+    animation: row-fresh 1.2s var(--ease-emph);
+  }
+}
+
+/* Movimiento reducido: todo queda en su estado final al instante. motion-v, NumberFlow y ECharts leen la misma preferencia. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms;
+    animation-delay: 0ms;
+    animation-iteration-count: 1;
+    transition-duration: 1ms;
+    transition-delay: 0ms;
+    scroll-behavior: auto;
+  }
+}
+
+/* Los avisos se pueden tocar con un modal abierto, para que "Deshacer" funcione desde un Sheet. */
+[data-sonner-toaster] [data-sonner-toast] {
+  pointer-events: auto;
+}
+
+/* Impresión oficial (PDF y reportes de fiscalización): sin navegación ni controles. */
+@media print {
+  body {
+    background: #ffffff;
+    color: #000000;
+  }
+
+  #sidebar,
+  .sidebar,
+  .topbar,
+  .page-footer,
+  .module-nav,
+  .pills,
+  details.create-drawer,
+  .btn,
+  .no-print,
+  [data-sonner-toaster] {
+    display: none;
+  }
+
+  .shell,
+  .shell__body,
+  .page {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  .card {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+}

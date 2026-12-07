@@ -1,876 +1,840 @@
 <script setup>
-import { ref, computed, watch } from 'vue';
-import { useRoute, RouterLink } from 'vue-router';
-import {
-  TrendingUp,
-  Clock,
-  Activity,
-  FileText,
-  Receipt,
-  Users,
-  Building2,
-  BookOpen,
-  FileSpreadsheet,
-  Plus,
-  Calendar,
-} from 'lucide-vue-next';
+// Ventas: los cortes del Excel de gerencia con filtros cruzados y UF | $. Todo sale de GET /ventas (?anio=, ?rubro=).
+import TocalLoader from '@/components/brand/TocalLoader.vue';
+import { vEntrada } from '@/lib/motionCore';
+import ErrorState from '@/components/app/ErrorState.vue';
+import { computed, h, ref, watch } from 'vue';
+import { RouterLink, useRoute } from 'vue-router';
+import { useMediaQuery } from '@vueuse/core';
+import { BookOpen, Download, FileSpreadsheet, Plus, Printer, TrendingUp } from '@lucide/vue';
 import { api } from '../lib/api';
-import { num } from '../lib/format';
-import StatTile from '../components/StatTile.vue';
+import { fechaHoy, num, percent, plural, rut as fmtRut } from '../lib/format';
+import { state } from '../lib/state';
+import { cn } from '@/lib/utils';
+import { obraColor } from '@/lib/palette';
+import { saldoPorFacturar } from '@/lib/obraFinanzas';
+import { useHoy } from '@/lib/hoy';
 import DataChart from '../components/DataChart.vue';
-import PageCard from '../components/PageCard.vue';
+import PageHeader from '@/components/app/PageHeader.vue';
+import ChartCard from '@/components/app/ChartCard.vue';
+import DataTable from '@/components/app/DataTable.vue';
+import { Button } from '@/components/ui/button';
+import SalesFilterBar from '@/components/sales/SalesFilterBar.vue';
+import SalesKpis from '@/components/sales/SalesKpis.vue';
+import SalesChart from '@/components/sales/SalesChart.vue';
+import { annualOption, monthlyOption, rubroOption } from '@/components/sales/salesCharts';
+import {
+  MESES, annualSeries, downloadText, inRange, money, monthsWithData, parseAmount, parseCutoff,
+  ratio, sectorTotals, sectorValue, timelineMonths, toCsv, unitLabel, variationText,
+} from '@/components/sales/salesModel';
 
 const route = useRoute();
 const data = ref(null);
 const loading = ref(true);
 const error = ref('');
-const year = ref('');
-const rubro = ref('');
-const currency = ref('uf'); // 'uf' | 'clp'
 
-const ov = computed(() => data.value?.overview || {});
+// Filtros del dashboard (los segmentadores del Excel).
+const year = ref(null);
+const rubros = ref([]);
+const range = ref(null);
+const currency = ref('uf');
+const mirror = ref(false);
+const monthlyMode = ref('mensual');
+const narrow = useMediaQuery('(max-width: 639px)');
+const rubroStacked = ref(narrow.value);
+const canMirror = useMediaQuery('(min-width: 1440px)');
+const mirrorOn = computed(() => mirror.value && canMirror.value);
+const currencies = computed(() => (mirrorOn.value ? ['uf', 'clp'] : [currency.value]));
+const mainCur = computed(() => (mirrorOn.value ? 'uf' : currency.value));
 
-const totalRetencionesPorLiberarUf = computed(() => {
-  const obras = data.value?.backlog_comercial?.obras || [];
-  const sumUf = obras.reduce((acc, ob) => acc + Number(ob.cursado_edp_uf || 0) * 0.05, 0);
-  return Math.round(sumUf * 100) / 100;
-});
-
-function exportBacklogComercialCsv() {
-  const obras = data.value?.backlog_comercial?.obras || [];
-  if (!obras.length) return;
-  const lines = [
-    'Obra;Mandante;Contrato_Base_UF;Adicionales_Aprob_UF;Total_Vigente_UF;Cursado_EDP_UF;Retencion_5_Acum_UF;Backlog_Por_Facturar_UF;Porcentaje_Facturado',
-  ];
-  for (const ob of obras) {
-    const ret5 = (Number(ob.cursado_edp_uf || 0) * 0.05).toFixed(2);
-    lines.push([
-      String(ob.obra_nombre || '').replace(/;/g, ','),
-      String(ob.mandante || '').replace(/;/g, ','),
-      Number(ob.contrato_base_uf || 0).toFixed(2),
-      Number(ob.adicionales_aprobados_uf || 0).toFixed(2),
-      Number(ob.contrato_total_uf || 0).toFixed(2),
-      Number(ob.cursado_edp_uf || 0).toFixed(2),
-      ret5,
-      Number(ob.saldo_por_facturar_uf || 0).toFixed(2),
-      `${ob.pct_facturado || 0}%`,
-    ].join(';'));
-  }
-  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `backlog_comercial_y_retenciones_tocal_${data.value?.year || '2026'}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-function printBacklogAndRetentionsReport() {
-  const bc = data.value?.backlog_comercial;
-  const obras = bc?.obras || [];
-  if (!obras.length) return;
-  const win = window.open('', '_blank', 'width=1020,height=840');
-  if (!win) return;
-  const rowsHtml = obras.map(ob => `<tr>
-    <td><strong>${ob.obra_nombre}</strong></td>
-    <td>${ob.mandante}</td>
-    <td style="text-align:right">UF ${num(ob.contrato_base_uf)}</td>
-    <td style="text-align:right">UF ${num(ob.adicionales_aprobados_uf)}</td>
-    <td style="text-align:right"><strong>UF ${num(ob.contrato_total_uf)}</strong></td>
-    <td style="text-align:right">UF ${num(ob.cursado_edp_uf)}</td>
-    <td style="text-align:right"><strong>UF ${num((ob.cursado_edp_uf || 0) * 0.05, 2)}</strong></td>
-    <td style="text-align:right"><strong>UF ${num(ob.saldo_por_facturar_uf)}</strong></td>
-    <td style="text-align:right">${ob.pct_facturado}%</td>
-  </tr>`).join('');
-  win.document.write(`<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><title>Informe Ejecutivo de Cartera Comercial, Backlog y Fondo de Retenciones 5% — TOCAL</title>
-<style>
-  @page { size: A4 landscape; margin: 12mm; }
-  body { font-family: Arial, sans-serif; color: #0f172a; margin: 20px; font-size: 11.5px; }
-  h1 { font-size: 15.5px; margin: 0 0 4px; text-transform: uppercase; }
-  .sub { color: #475569; font-size: 11px; margin-bottom: 12px; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
-  th, td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; }
-  th { background: #f1f5f9; font-size: 10.5px; text-transform: uppercase; }
-  .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 38px; text-align: center; }
-  .sig div { border-top: 1px solid #0f172a; padding-top: 5px; font-size: 10.5px; }
-\x3c/style>\x3c/head><body>
-  <h1>CONSTRUCTORA TOCAL LTDA. · INFORME DE CARTERA COMERCIAL, BACKLOG POR FACTURAR Y FONDO DE RETENCIONES (5%)</h1>
-  <div class="sub">Total Contratado: UF ${num(bc.total_contratado_uf)} · Cursado EDP: UF ${num(bc.total_facturado_uf)} · Retenciones 5% por Liberar: UF ${num(totalRetencionesPorLiberarUf.value, 2)} · Backlog por Facturar: UF ${num(bc.total_por_facturar_uf)}</div>
-  <table>
-    <thead><tr><th>Obra / Proyecto</th><th>Mandante</th><th style="text-align:right">Contrato Base</th><th style="text-align:right">Adicionales</th><th style="text-align:right">Total Vigente</th><th style="text-align:right">Cursado EDP</th><th style="text-align:right">Retención 5%</th><th style="text-align:right">Backlog UF</th><th style="text-align:right">% Fact.</th></tr></thead>
-    <tbody>${rowsHtml}</tbody>
-  </table>
-  <div class="sig">
-    <div><strong>Gerencia de Proyectos</strong><br>Gonzalo Castillo · Control EDP</div>
-    <div><strong>Subgerencia Administración y Finanzas</strong><br>Liberación Garantías y Retenciones 5%</div>
-    <div><strong>Gerencia General TOCAL</strong><br>Don Julio Robert Maturana · Directorio</div>
-  </div>
-</body></html>`);
-  win.document.close();
-  win.focus();
-  win.print();
-}
-
-const BOLETAS_GARANTIA_POLIZAS = [
-  { codigo: 'BG-2026-01', obra: 'EDS Aramco Angol', mandante: 'ESMAX / ARAMCO', tipo_garantia: 'Restitución de Anticipo (10%)', entidad_emisora: 'Banco Santander', monto_uf: 2950, fecha_vencimiento: '2026-12-30', hito_devolucion: 'Contra amortización 100% del anticipo en EDP', estado: 'Vigente · En Amortización' },
-  { codigo: 'BG-2026-02', obra: 'EDS Aramco Angol', mandante: 'ESMAX / ARAMCO', tipo_garantia: 'Fiel Cumplimiento de Contrato (FCC 5%)', entidad_emisora: 'Banco de Chile', monto_uf: 1475, fecha_vencimiento: '2027-02-15', hito_devolucion: 'Contra Acta Recepción Provisoria + F30-1 Final', estado: 'Lista para Solicitar Canje' },
-  { codigo: 'POL-2026-03', obra: 'Pronto Copec Linares Ruta 5', mandante: 'COPEC S.A.', tipo_garantia: 'Correcta Ejecución de Obra / Post-Venta (3%)', entidad_emisora: 'Cía. Seguros Continental', monto_uf: 885, fecha_vencimiento: '2027-06-30', hito_devolucion: 'Recepción Definitiva (12 meses sin observaciones)', estado: 'Vigente Post-Venta' },
-  { codigo: 'BG-2026-04', obra: 'Strip Center Doña Ignacia Maule', mandante: 'Inmob. Doña Ignacia', tipo_garantia: 'Fiel Cumplimiento y Obligaciones Laborales', entidad_emisora: 'BancoEstado', monto_uf: 1315, fecha_vencimiento: '2027-01-20', hito_devolucion: 'Recepción Municipal DOM + Carpeta TOP', estado: 'Vigente en Obra' },
-];
-
-function exportGuaranteeBondsCsv() {
-  const lines = ['Codigo_Instrumento;Obra;Mandante;Tipo_Caución_Garantia;Banco_o_Aseguradora;Monto_UF;Fecha_Vencimiento;Condicion_Liberacion;Estado'];
-  for (const b of BOLETAS_GARANTIA_POLIZAS) {
-    lines.push([
-      b.codigo,
-      b.obra.replace(/;/g, ','),
-      b.mandante.replace(/;/g, ','),
-      b.tipo_garantia.replace(/;/g, ','),
-      b.entidad_emisora.replace(/;/g, ','),
-      b.monto_uf,
-      b.fecha_vencimiento,
-      b.hito_devolucion.replace(/;/g, ','),
-      b.estado,
-    ].join(';'));
-  }
-  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `boletas_garantia_y_polizas_uf_tocal_${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-function printGuaranteeBondsReport() {
-  const win = window.open('', '_blank', 'width=980,height=840');
-  if (!win) return;
-  const totalUf = BOLETAS_GARANTIA_POLIZAS.reduce((acc, b) => acc + b.monto_uf, 0);
-  const rowsHtml = BOLETAS_GARANTIA_POLIZAS.map(b => `<tr>
-    <td><code>${b.codigo}</code></td>
-    <td><strong>${b.obra}</strong><br><small>${b.mandante}</small></td>
-    <td><strong>${b.tipo_garantia}</strong><br><small>${b.entidad_emisora}</small></td>
-    <td style="text-align:right"><strong>UF ${b.monto_uf.toLocaleString('es-CL')}</strong></td>
-    <td>${b.fecha_vencimiento}</td>
-    <td>${b.hito_devolucion}</td>
-    <td><strong>${b.estado}</strong></td>
-  </tr>`).join('');
-  win.document.write(`<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><title>Control de Boletas de Garantía Bancarias y Pólizas en UF — Constructora Tocal Ltda.</title>
-<style>
-  @page { size: A4 landscape; margin: 12mm; }
-  body { font-family: Arial, sans-serif; color: #0f172a; margin: 20px; font-size: 11.5px; }
-  h1 { font-size: 15.5px; margin: 0 0 4px; text-transform: uppercase; }
-  .sub { color: #475569; font-size: 11px; margin-bottom: 12px; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
-  th, td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; }
-  th { background: #f1f5f9; font-size: 10.5px; text-transform: uppercase; }
-  .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 38px; text-align: center; }
-  .sig div { border-top: 1px solid #0f172a; padding-top: 5px; font-size: 10.5px; }
-\x3c/style>\x3c/head><body>
-  <h1>CONSTRUCTORA TOCAL LTDA. · CONTROL DE BOLETAS DE GARANTÍA BANCARIAS, PÓLIZAS Y LÍNEA DE CRÉDITO (TOTAL: UF ${totalUf.toLocaleString('es-CL')})</h1>
-  <div class="sub">Gestión de Tesorería para Liberación de Cupos Bancarios (Anticipo, Fiel Cumplimiento y Buena Ejecución Post-Venta) · Fecha: ${new Date().toLocaleDateString('es-CL')}</div>
-  <table>
-    <thead><tr><th>Código</th><th>Obra / Mandante</th><th>Tipo Caución / Emisor</th><th style="text-align:right">Monto UF</th><th>Vencimiento</th><th>Hito de Devolución / Canje</th><th>Estado</th></tr></thead>
-    <tbody>${rowsHtml}</tbody>
-  </table>
-  <div class="sig">
-    <div><strong>Subgerencia Administración y Finanzas</strong><br>Custodia Bancaria y Pólizas</div>
-    <div><strong>Gerencia de Proyectos TOCAL</strong><br>Gonzalo Castillo · Actas de Recepción</div>
-    <div><strong>Representante Legal Empleador</strong><br>Don Julio Robert Maturana</div>
-  </div>
-</body></html>`);
-  win.document.close();
-  win.focus();
-  win.print();
-}
-
-const CICLO_COBRO_DSO_MANDANTES = [
-  { mandante: 'COPEC S.A.', rubro: 'Estaciones de Servicio (EDS)', dias_aprobacion_ito: '5 días hábiles', dias_emision_hes_oc: '3 días hábiles', dias_pago_factura_sii: '18 días corridos', dso_total_dias: '26 días (Óptimo Ley 21.131 ✓)', riesgo_credito: 'AAA · Sin Mora' },
-  { mandante: 'ESMAX DISTRIBUCIÓN SPA (ARAMCO)', rubro: 'Estaciones de Servicio (EDS)', dias_aprobacion_ito: '6 días hábiles', dias_emision_hes_oc: '4 días hábiles', dias_pago_factura_sii: '20 días corridos', dso_total_dias: '30 días (En Plazo Legal ✓)', riesgo_credito: 'AAA · Sin Mora' },
-  { mandante: 'Inmobiliarias Comerciales / Strip Centers', rubro: 'Retail y Habilitación Comercial', dias_aprobacion_ito: '7 días hábiles', dias_emision_hes_oc: '4 días hábiles', dias_pago_factura_sii: '22 días corridos', dso_total_dias: '33 días (Controlado)', riesgo_credito: 'AA · Con Garantía' },
-];
-
-function exportDsoByMandanteCsv() {
-  const lines = ['Mandante_Cliente;Rubro;Dias_Aprobacion_ITO;Dias_Emision_HES_OC;Dias_Pago_SII;Ciclo_Total_DSO;Clasificacion_Riesgo'];
-  for (const d of CICLO_COBRO_DSO_MANDANTES) {
-    lines.push([
-      d.mandante.replace(/;/g, ','),
-      d.rubro.replace(/;/g, ','),
-      d.dias_aprobacion_ito,
-      d.dias_emision_hes_oc,
-      d.dias_pago_factura_sii,
-      d.dso_total_dias,
-      d.riesgo_credito,
-    ].join(';'));
-  }
-  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `ciclo_dso_facturacion_y_recaudacion_mandantes_tocal.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-function printDsoByMandanteReport() {
-  const win = window.open('', '_blank', 'width=940,height=780');
-  if (!win) return;
-  const rowsHtml = CICLO_COBRO_DSO_MANDANTES.map(d => `<tr>
-    <td><strong>${d.mandante}</strong><br><small>${d.rubro}</small></td>
-    <td style="text-align:center">${d.dias_aprobacion_ito}</td>
-    <td style="text-align:center">${d.dias_emision_hes_oc}</td>
-    <td style="text-align:center">${d.dias_pago_factura_sii}</td>
-    <td><strong>${d.dso_total_dias}</strong></td>
-    <td>${d.riesgo_credito}</td>
-  </tr>`).join('');
-  win.document.write(`<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><title>Velocidad de Conversión de Avance a Caja (Ciclo DSO por Mandante) — TOCAL</title>
-<style>
-  body { font-family: Arial, sans-serif; color: #0f172a; margin: 28px; font-size: 12px; }
-  h1 { font-size: 15.5px; margin: 0 0 4px; text-transform: uppercase; }
-  .sub { color: #475569; font-size: 11px; margin-bottom: 14px; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
-  th, td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; }
-  th { background: #f1f5f9; font-size: 11px; text-transform: uppercase; }
-\x3c/style>\x3c/head><body>
-  <h1>CONSTRUCTORA TOCAL LTDA. · VELOCIDAD DE CONVERSIÓN DE AVANCE A CAJA (CICLO DSO POR MANDANTE)</h1>
-  <div class="sub">Tiempos Promedio: Presentación EDP a ITO → Emisión HES / OC → Factura Electrónica SII → Abono en Cuenta Corriente</div>
-  <table>
-    <thead><tr><th>Mandante / Rubro</th><th style="text-align:center">Revisión ITO</th><th style="text-align:center">Emisión HES/OC</th><th style="text-align:center">Pago Factura SII</th><th>Ciclo Total (DSO)</th><th>Solvencia</th></tr></thead>
-    <tbody>${rowsHtml}</tbody>
-  </table>
-</body></html>`);
-  win.document.close();
-  win.focus();
-  win.print();
-}
-
-function moneyVal(obj) {
-  if (!obj) return '—';
-  if (typeof obj === 'string' || typeof obj === 'number') return String(obj);
-  return currency.value === 'clp' ? (obj.clp ?? '—') : (obj.uf ?? '—');
-}
-
-const PIPELINE_LICITACIONES_OFICINA_TECNICA = [
-  { codigo_lic: 'LIC-2026-08', proyecto_licitacion: 'Remodelación Integral EDS Copec Ruta 5 Sur — San Carlos', mandante: 'COPEC S.A.', monto_oferta_uf: 14850, costo_directo_78_uf: 11583, gg_9_uf: 1336.5, utilidad_13_uf: 1930.5, etapa_funnel: 'Adjudicada · En Traspaso a Ppto. Objetivo Ondac ✓' },
-  { codigo_lic: 'LIC-2026-09', proyecto_licitacion: 'Construcción Nueva EDS Aramco + Tienda Stop — Los Ángeles', mandante: 'Esmax Red / Aramco', monto_oferta_uf: 19200, costo_directo_78_uf: 14976, gg_9_uf: 1728, utilidad_13_uf: 2496, etapa_funnel: 'Oferta Económica Presentada · Evaluación Mandante' },
-  { codigo_lic: 'LIC-2026-10', proyecto_licitacion: 'Normalización Tanques Doble Pared y Marquesina Shell — Curicó', mandante: 'ENEX S.A.', monto_oferta_uf: 11400, costo_directo_78_uf: 8892, gg_9_uf: 1026, utilidad_13_uf: 1482, etapa_funnel: 'En Estudio Cubicaciones y Serie Consultas Oficina Técnica' },
-];
-
-function exportTendersPipelineCsv() {
-  const lines = ['Codigo_Licitacion;Proyecto_en_Estudio;Mandante;Oferta_Neta_UF;Costo_Directo_Objetivo_78Pct_UF;Gastos_Generales_9Pct_UF;Utilidad_Esperada_13Pct_UF;Etapa_Comercial'];
-  for (const l of PIPELINE_LICITACIONES_OFICINA_TECNICA) {
-    lines.push([
-      l.codigo_lic,
-      l.proyecto_licitacion.replace(/;/g, ','),
-      l.mandante,
-      l.monto_oferta_uf,
-      l.costo_directo_78_uf,
-      l.gg_9_uf,
-      l.utilidad_13_uf,
-      l.etapa_funnel,
-    ].join(';'));
-  }
-  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'pipeline_licitaciones_y_propuestas_oficina_tecnica_tocal.csv';
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-function printTendersPipelineReport() {
-  const win = window.open('', '_blank', 'width=960,height=800');
-  if (!win) return;
-  const rowsHtml = PIPELINE_LICITACIONES_OFICINA_TECNICA.map(l => `<tr>
-    <td><code>${l.codigo_lic}</code></td>
-    <td><strong>${l.proyecto_licitacion}</strong><br><small>${l.mandante}</small></td>
-    <td style="text-align:right"><strong>UF ${l.monto_oferta_uf.toLocaleString('es-CL')}</strong></td>
-    <td style="text-align:right">UF ${l.costo_directo_78_uf.toLocaleString('es-CL')}</td>
-    <td style="text-align:right">UF ${l.gg_9_uf.toLocaleString('es-CL')}</td>
-    <td style="text-align:right;color:#166534;font-weight:700">UF ${l.utilidad_13_uf.toLocaleString('es-CL')}</td>
-    <td><strong>${l.etapa_funnel}</strong></td>
-  </tr>`).join('');
-  win.document.write(`<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><title>Comité de Licitaciones, Estudio de Propuestas y Traspaso a Ondac — Constructora Tocal Ltda.</title>
-<style>
-  @page { size: A4 landscape; margin: 12mm; }
-  body { font-family: Arial, sans-serif; color: #0f172a; margin: 20px; font-size: 11.5px; }
-  h1 { font-size: 15.5px; margin: 0 0 4px; text-transform: uppercase; }
-  .sub { color: #475569; font-size: 11px; margin-bottom: 12px; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
-  th, td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; }
-  th { background: #f1f5f9; font-size: 10.5px; text-transform: uppercase; }
-  .sig { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 38px; text-align: center; }
-  .sig div { border-top: 1px solid #0f172a; padding-top: 5px; font-size: 10.5px; }
-\x3c/style>\x3c/head><body>
-  <h1>CONSTRUCTORA TOCAL LTDA. · PIPELINE DE LICITACIONES PRIVADAS, ESTUDIO DE PROPUESTAS Y TRASPASO A ONDAC</h1>
-  <div class="sub">Descriptor Oficial: <code>ENCARGADO DE OFICINA TECNICA.doc</code> · Estructura Meta: Costo Directo 78% · Gastos Generales 9% · Utilidad 13%</div>
-  <table>
-    <thead><tr><th>Código</th><th>Licitación / Mandante</th><th style="text-align:right">Oferta Neta UF</th><th style="text-align:right">Costo Directo (78%)</th><th style="text-align:right">GG (9%)</th><th style="text-align:right">Utilidad (13%)</th><th>Estado / Traspaso Ondac</th></tr></thead>
-    <tbody>${rowsHtml}</tbody>
-  </table>
-  <div class="sig">
-    <div><strong>Encargado de Oficina Técnica</strong><br>Cubicaciones y Estudio de Propuestas</div>
-    <div><strong>Gerente de Proyectos TOCAL</strong><br>Gonzalo Castillo</div>
-    <div><strong>Gerente General TOCAL</strong><br>Don Julio Robert Maturana</div>
-  </div>
-</body></html>`);
-  win.document.close();
-  win.focus();
-  win.print();
-}
+// El servidor filtra un rubro a la vez; con varios, anual y por rubro se arman con `sector` y el mensual queda con todos.
+const serverRubro = computed(() => (rubros.value.length === 1 ? rubros.value[0] : ''));
+const multiRubro = computed(() => rubros.value.length > 1);
 
 async function load() {
   loading.value = true;
   error.value = '';
   try {
-    const params = new URLSearchParams({
-      ...(year.value ? { anio: year.value } : {}),
-      ...(rubro.value ? { rubro: rubro.value } : {}),
-    });
+    const params = new URLSearchParams({ ...(year.value ? { anio: year.value } : {}), ...(serverRubro.value ? { rubro: serverRubro.value } : {}) });
     const res = await api.get('/ventas?' + params.toString());
     data.value = res;
-    if (!year.value && res?.year) {
-      year.value = res.year;
-    }
+    if (!year.value && res?.year) year.value = Number(res.year);
   } catch (e) {
     error.value = e.message;
   } finally {
     loading.value = false;
   }
 }
+watch(() => [route.path, year.value, serverRubro.value], load, { immediate: true });
+// El rango vive en la ventana de 3 años del año elegido: al cambiar de año, vuelve a todo.
+watch(year, (now, before) => { if (before != null) range.value = null; });
 
-watch(() => [route.path, year.value, rubro.value], load, { immediate: true });
+const dataYear = computed(() => Number(data.value?.year) || null);
+const loadingYear = computed(() => (loading.value && year.value !== dataYear.value ? year.value : null));
+const ov = computed(() => data.value?.overview || {});
+const rubroList = computed(() => data.value?.rubros || []);
+const rubroName = computed(() => Object.fromEntries(rubroList.value));
+const years = computed(() => data.value?.annual?.years?.length ? data.value.annual.years : data.value?.years || []);
+
+// --- Línea de tiempo y mensual: termina en el último mes con datos.
+const months = computed(() => {
+  const all = timelineMonths(data.value?.monthly);
+  let last = -1;
+  all.forEach((m, i) => { if (m.uf != null || m.clp != null) last = i; });
+  return last >= 0 ? all.slice(0, last + 1) : all;
+});
+const monthlySeries = computed(() => data.value?.monthly?.series || []);
+const seriesOf = y => monthlySeries.value.find(s => Number(s.year) === y) || null;
+const curSeries = computed(() => seriesOf(dataYear.value));
+const cutMonths = computed(() => monthsWithData(curSeries.value?.uf || curSeries.value?.clp));
+const cutoff = computed(() => parseCutoff(ov.value.cutoff));
+const currentYear = computed(() => Number(data.value?.annual?.current) || dataYear.value);
+// Año abierto: el del corte, si aún no termina diciembre.
+const openYear = computed(() => dataYear.value === currentYear.value && cutoff.value && !(cutoff.value.month === 12 && cutoff.value.day === 31));
+const cutoffShort = computed(() => (cutoff.value ? `${String(cutoff.value.day).padStart(2, '0')}-${String(cutoff.value.month).padStart(2, '0')}` : ''));
+// El corte del año en curso se recuerda al mirar otros años: su barra sigue "parcial al 24-02".
+const currentCutoff = ref('');
+watch(data, () => { if (openYear.value) currentCutoff.value = cutoffShort.value; });
+const partialLabel = computed(() => {
+  if (dataYear.value === currentYear.value) return openYear.value ? `parcial al ${cutoffShort.value}` : '';
+  return currentCutoff.value ? `parcial al ${currentCutoff.value}` : 'parcial';
+});
+const hasCurrency = cur => monthlySeries.value.some(s => Array.isArray(s[cur]));
+
+// Meses cerrados con datos: variación, promedio y proyección solo los usan a ellos.
+const { hoy: today } = useHoy();
+const closedLimit = computed(() => {
+  const y = dataYear.value;
+  if (!y) return 0;
+  return y < today.getFullYear() ? 12 : y === today.getFullYear() ? today.getMonth() : 0;
+});
+const closedIdx = computed(() => {
+  const vals = curSeries.value?.uf || curSeries.value?.clp || [];
+  return Array.from({ length: closedLimit.value }, (_, m) => m).filter(m => vals[m] != null);
+});
+const closedText = computed(() => {
+  const idx = closedIdx.value;
+  if (!idx.length) return '';
+  const contiguous = idx.every((m, i) => m === idx[0] + i);
+  if (!contiguous) return 'meses cerrados';
+  return idx.length === 1 ? MESES[idx[0]] : `${MESES[idx[0]]}–${MESES[idx.at(-1)]}`;
+});
+const sumAt = (values, idx) => (Array.isArray(values) ? idx.reduce((t, m) => t + (Number(values[m]) || 0), 0) : null);
+// Libro desactualizado: el último documento es anterior al último mes cerrado del año en curso.
+const staleBook = computed(() => {
+  const c = cutoff.value;
+  if (!c || !openYear.value) return false;
+  const lastClosed = today.getMonth() - 1;
+  return c.year < today.getFullYear() || (c.year === today.getFullYear() && lastClosed >= 0 && c.month - 1 < lastClosed);
+});
+
+// ---------------------------------------------------------------- KPI
+const yearIdx = computed(() => years.value.indexOf(dataYear.value));
+function facturado(cur) {
+  const { values } = annualSeries(data.value, rubros.value, cur);
+  if (values && yearIdx.value >= 0 && values[yearIdx.value] != null) return values[yearIdx.value];
+  const s = curSeries.value?.[cur];
+  return !rubros.value.length && Array.isArray(s) ? s.reduce((t, v) => t + (Number(v) || 0), 0) : null;
+}
+function previousCut(cur) {
+  if (!multiRubro.value) {
+    const fromApi = parseAmount(ov.value.previous?.[cur]);
+    if (fromApi != null) return fromApi;
+    const prev = seriesOf(dataYear.value - 1)?.[cur];
+    return Array.isArray(prev) ? prev.slice(0, cutMonths.value).reduce((t, v) => t + (Number(v) || 0), 0) : null;
+  }
+  // Varios rubros: solo hay totales anuales por rubro; el corte sirve con el año cerrado.
+  if (openYear.value) return null;
+  const totals = sectorTotals(data.value?.sector, rubros.value, cur);
+  const i = (data.value?.sector?.years || []).indexOf(dataYear.value - 1);
+  return totals && i >= 0 ? totals[i] : null;
+}
+// Año en curso: todo sobre los meses cerrados con datos.
+function openKpis(cur, alt, total, totalAlt, filtro) {
+  const idx = closedIdx.value;
+  const n = idx.length;
+  const y = dataYear.value;
+  const now = n && !multiRubro.value ? sumAt(curSeries.value?.[cur], idx) : null;
+  const nowAlt = n && !multiRubro.value ? sumAt(curSeries.value?.[alt], idx) : null;
+  const prevValues = seriesOf(y - 1)?.[cur];
+  const prev = n && !multiRubro.value ? sumAt(prevValues, idx) : null;
+  const avg = now != null && n ? now / n : null;
+  const avgAlt = nowAlt != null && n ? nowAlt / n : null;
+  const canProject = !staleBook.value && n >= 3 && avg != null;
+  return [
+    { key: 'facturado', label: `Facturado ${y ?? ''}`, value: total, alt: totalAlt, currency: cur, accent: true, hint: `Libro hasta el ${ov.value.cutoff}${filtro}` },
+    {
+      key: 'variacion',
+      label: `Frente a ${y - 1}${closedText.value ? `, ${closedText.value}` : ''}`,
+      kind: 'pct',
+      value: ratio(now, prev),
+      hint: multiRubro.value ? 'Sin corte mensual para varios tipos de obra' : prev != null && Number(prev) ? `${y - 1} ${closedText.value}: ${money(prev, cur)}` : n ? `Sin ventas en ${y - 1}` : 'Aún no hay meses cerrados',
+    },
+    { key: 'promedio', label: 'Promedio mensual', value: avg, alt: avgAlt, currency: cur, hint: n ? `${plural(n, 'mes cerrado', 'meses cerrados')} con datos` : 'Aún no hay meses cerrados' },
+    {
+      key: 'proyeccion',
+      label: `Proyección ${y ?? ''}`,
+      value: canProject ? avg * 12 : null,
+      alt: canProject && avgAlt != null ? avgAlt * 12 : null,
+      currency: cur,
+      empty: staleBook.value ? 'Libro incompleto' : 'Sin base suficiente',
+      hint: canProject ? `Promedio de ${plural(n, 'mes cerrado', 'meses cerrados')} por 12` : staleBook.value ? `El libro termina el ${ov.value.cutoff}` : 'Se proyecta desde 3 meses cerrados',
+    },
+  ];
+}
+
+const kpis = computed(() => {
+  const cur = mainCur.value;
+  const alt = cur === 'clp' ? 'uf' : 'clp';
+  const total = facturado(cur);
+  const totalAlt = facturado(alt);
+  const filtro = rubros.value.length ? ` · ${rubros.value.length === 1 ? rubroName.value[rubros.value[0]] : `${rubros.value.length} tipos de obra`}` : '';
+  if (openYear.value) return openKpis(cur, alt, total, totalAlt, filtro);
+  const prev = previousCut(cur);
+  const n = cutMonths.value || 12;
+  const avg = total != null && n ? total / n : null;
+  const avgAlt = totalAlt != null && n ? totalAlt / n : null;
+  return [
+    { key: 'facturado', label: `Facturado ${dataYear.value ?? ''}`, value: total, alt: totalAlt, currency: cur, accent: true, hint: (openYear.value ? `Corte al ${ov.value.cutoff}` : 'Año completo') + filtro },
+    {
+      key: 'variacion',
+      label: `Frente a ${dataYear.value - 1} al mismo corte`,
+      kind: 'pct',
+      value: ratio(total, prev),
+      hint: prev != null ? `${dataYear.value - 1}: ${money(prev, cur)}` : multiRubro.value ? 'Sin corte mensual para varios tipos de obra' : `Sin ventas en ${dataYear.value - 1}`,
+    },
+    { key: 'promedio', label: 'Promedio mensual', value: avg, alt: avgAlt, currency: cur, hint: n ? `${plural(n, 'mes', 'meses')} con datos` : '' },
+    {
+      key: 'proyeccion',
+      label: `Proyección ${dataYear.value ?? ''}`,
+      value: openYear.value && avg != null ? avg * 12 : null,
+      alt: openYear.value && avgAlt != null ? avgAlt * 12 : null,
+      currency: cur,
+      empty: 'Año cerrado',
+      hint: openYear.value ? 'Promedio mensual por 12 meses' : `El total de ${dataYear.value} es la cifra final`,
+    },
+  ];
+});
+const detalle = computed(() => [
+  ov.value.documents != null ? `${plural(Number(ov.value.documents) || 0, 'documento')}${ov.value.documents_hint ? ` (${ov.value.documents_hint})` : ''}` : '',
+  ov.value.clients_count != null ? plural(ov.value.clients_count, 'cliente') : '',
+  ov.value.works_count != null ? plural(ov.value.works_count, 'obra') : '',
+  ov.value.ticket ? `ticket medio ${ov.value.ticket}` : '',
+].filter(Boolean).join(' · '));
+
+// ---------------------------------------------------------------- 1. Comparativo mensual
+const monthLabels = computed(() => (data.value?.monthly?.months || MESES).map(m => (narrow.value ? String(m).slice(0, 1).toUpperCase() : String(m).charAt(0).toUpperCase() + String(m).slice(1, 3))));
+const rangeTotal = cur => months.value.reduce((t, m, i) => (!range.value || (i >= range.value[0] && i <= range.value[1]) ? t + (Number(m[cur]) || 0) : t), 0);
+const rangeLabel = computed(() => {
+  const list = months.value;
+  if (!list.length) return '';
+  const [a, b] = range.value || [0, list.length - 1];
+  return a === b ? list[a]?.label : `${list[a]?.label} – ${list[b]?.label}`;
+});
+const monthlyBuild = cur => {
+  const args = { series: monthlySeries.value, current: dataYear.value, currency: cur, mode: monthlyMode.value, months: months.value, range: range.value, labels: monthLabels.value };
+  return ctx => monthlyOption(args, ctx);
+};
+const monthlyBuilds = computed(() => Object.fromEntries(currencies.value.map(cur => [cur, monthlyBuild(cur)])));
+const monthlyLabel = cur => {
+  const parts = [...monthlySeries.value].sort((a, b) => a.year - b.year).map(s => {
+    const total = (s[cur] || []).reduce((t, v, m) => (inRange(months.value, range.value, s.year, m) ? t + (Number(v) || 0) : t), 0);
+    return `${s.year} ${money(total, cur)}`;
+  });
+  return `Comparativo mensual por año en ${unitLabel(cur)}${range.value ? ' en el rango elegido' : ''}: ${parts.join(', ')}`;
+};
+// Mes clicado: el rango pasa a ese mes de ese año.
+function onMonthSelect({ seriesName, dataIndex }) {
+  const i = months.value.findIndex(m => m.year === Number(seriesName) && m.month === dataIndex);
+  if (i >= 0) range.value = range.value && range.value[0] === i && range.value[1] === i ? null : [i, i];
+}
+
+// Tabla del comparativo (la tabla dinámica del Excel), con el rango aplicado.
+const monthTable = ref(null);
+const monthRows = computed(() => {
+  const s = [...monthlySeries.value].sort((a, b) => a.year - b.year);
+  const cur = mainCur.value;
+  return (data.value?.monthly?.months || MESES).map((mes, m) => {
+    const row = { id: m, mes: String(mes).charAt(0).toUpperCase() + String(mes).slice(1) };
+    for (const x of s) row[`y${x.year}`] = inRange(months.value, range.value, x.year, m) ? x[cur]?.[m] ?? null : null;
+    const now = row[`y${dataYear.value}`];
+    const before = row[`y${dataYear.value - 1}`];
+    row.var = now != null && Number(before) ? ratio(now, before) : null;
+    return row;
+  });
+});
+const monthColumns = computed(() => [
+  { accessorKey: 'mes', header: 'Mes', enableSorting: false, enableHiding: false },
+  ...[...monthlySeries.value].sort((a, b) => a.year - b.year).map(s => ({
+    accessorKey: `y${s.year}`,
+    header: String(s.year),
+    enableSorting: false,
+    meta: { align: 'right', label: String(s.year), csv: r => r[`y${s.year}`] },
+    cell: ({ getValue }) => h('span', { class: cn('font-mono tabular-nums', s.year === dataYear.value ? 'font-medium text-fg' : 'text-fg-2') }, getValue() == null || !Number(getValue()) ? '—' : money(getValue(), mainCur.value)),
+  })),
+  {
+    accessorKey: 'var',
+    header: `Var. ${dataYear.value}`,
+    enableSorting: false,
+    meta: { align: 'right', csv: r => (r.var == null ? '' : variationText(r.var)) },
+    cell: ({ getValue }) => h('span', { class: cn('tabular-nums', getValue() < 0 ? 'text-bad' : getValue() > 0 ? 'text-ok' : 'text-muted-fg') }, variationText(getValue())),
+  },
+]);
+const monthFooter = computed(() => {
+  const out = {};
+  for (const s of monthlySeries.value) {
+    const vals = monthRows.value.map(r => r[`y${s.year}`]).filter(v => v != null);
+    out[`y${s.year}`] = vals.length ? money(vals.reduce((a, b) => a + Number(b), 0), mainCur.value) : '—';
+  }
+  return out;
+});
+
+// ---------------------------------------------------------------- 2. Ventas por año
+const quartersFor = cur => (data.value?.quarters || []).map(q => ({
+  label: q.label || `T${q.quarter}`,
+  value: openYear.value && (q.quarter - 1) * 3 + 1 > cutMonths.value ? null : Number(q[cur] ?? null),
+}));
+const annualBuilds = computed(() => Object.fromEntries(currencies.value.map(cur => {
+  const { years: ys, values } = annualSeries(data.value, rubros.value, cur);
+  const altCur = cur === 'clp' ? 'uf' : 'clp';
+  const other = annualSeries(data.value, rubros.value, altCur);
+  const args = {
+    years: ys,
+    values: values || [],
+    other: other.values ? { values: other.values, currency: altCur } : null,
+    selected: year.value,
+    current: currentYear.value,
+    partialLabel: partialLabel.value,
+    quarters: dataYear.value === currentYear.value ? quartersFor(cur) : [],
+    currency: cur,
+  };
+  return [cur, { build: ctx => annualOption(args, ctx), values }];
+})));
+const annualLabel = cur => {
+  const { years: ys, values } = annualSeries(data.value, rubros.value, cur);
+  if (!values) return 'Ventas por año: sin datos en esta moneda';
+  const i = ys.indexOf(year.value);
+  return `Ventas por año en ${unitLabel(cur)}, ${ys[0]} a ${ys.at(-1)}. ${year.value}: ${money(values[i], cur)}`;
+};
+function onYearSelect({ name, dataIndex }) {
+  const y = Number(name) || years.value[dataIndex];
+  if (y && y !== year.value) year.value = y;
+}
+
+// ---------------------------------------------------------------- 3. Ventas por rubro
+const sectorYears = computed(() => data.value?.sector?.years || []);
+const rubroSeries = cur => rubroList.value
+  .filter(([key]) => !rubros.value.length || rubros.value.includes(key))
+  .map(([key, name]) => {
+    const s = (data.value?.sector?.series || []).find(x => x.key === key);
+    return { key, name, values: Array.isArray(s?.[cur]) ? s[cur].map(v => Number(v) || 0) : sectorYears.value.map(() => null) };
+  })
+  .filter(s => s.values.some(v => v != null));
+const rubroBuilds = computed(() => Object.fromEntries(currencies.value.map(cur => {
+  const args = { years: sectorYears.value, series: rubroSeries(cur), stacked: rubroStacked.value, selected: year.value, currency: cur };
+  return [cur, ctx => rubroOption(args, ctx)];
+})));
+const rubroLabel = cur => `Ventas por tipo de obra y año en ${unitLabel(cur)}: ${rubroSeries(cur).map(s => s.name).join(', ')}`;
+function toggleRubro(key) {
+  const set = new Set(rubros.value);
+  if (set.has(key)) set.delete(key); else set.add(key);
+  rubros.value = set.size === rubroList.value.length ? [] : rubroList.value.map(([k]) => k).filter(k => set.has(k));
+}
+// Clic en una barra de rubro: filtra solo ese rubro (otro clic lo suelta).
+function onRubroSelect({ seriesId }) {
+  const key = String(seriesId || '').replace(/^r-/, '');
+  if (!rubroName.value[key]) return;
+  rubros.value = rubros.value.length === 1 && rubros.value[0] === key ? [] : [key];
+}
+// Participación del año elegido por rubro (todos los rubros; los no filtrados, atenuados).
+const share = computed(() => {
+  const cur = mainCur.value;
+  const items = rubroList.value.map(([key, name]) => ({ key, name, value: sectorValue(data.value?.sector, key, dataYear.value, cur) }))
+    .filter(x => x.value);
+  const total = items.reduce((t, x) => t + x.value, 0);
+  return items.sort((a, b) => b.value - a.value).map(x => ({ ...x, pct: total ? (x.value / total) * 100 : 0 }));
+});
+const shareMax = computed(() => Math.max(1, ...share.value.map(x => x.pct)));
+
+// ---------------------------------------------------------------- Debajo: trimestres, clientes, obras, saldo
+const amountOf = obj => (obj == null ? null : typeof obj === 'object' ? obj[mainCur.value] ?? null : String(obj));
+const obraFicha = w => state.obras.find(o => String(o.id) === String(w.id) || o.nombre === w.name) || null;
+const mandanteDe = w => obraFicha(w)?.mandante || w.mandante || w.client || '';
+
+const clientColumns = computed(() => [
+  {
+    accessorKey: 'name',
+    header: 'Cliente',
+    cell: ({ row }) => h('span', { class: 'flex max-w-[18rem] flex-col leading-tight' }, [
+      h('span', { class: 'line-clamp-2 whitespace-normal', title: row.original.name }, row.original.name),
+      h('span', { class: 'font-mono text-xs text-muted-foreground' }, row.original.rut ? fmtRut(row.original.rut) : ''),
+    ]),
+  },
+  { accessorKey: 'documents', header: 'Docs.', meta: { align: 'right' } },
+  { id: 'monto', accessorFn: r => amountOf(r.amount), header: 'Neto', meta: { align: 'right' } },
+  { accessorKey: 'pct', header: 'Part.', meta: { align: 'right' } },
+]);
+// Obras del libro enlazadas con el maestro de obras; las sin ficha son obras cerradas del histórico.
+const workEstado = w => {
+  const ficha = obraFicha(w);
+  if (!ficha) return 'Obra cerrada';
+  return ficha.activa === false ? 'Cerrada' : 'En curso';
+};
+const workColumns = computed(() => [
+  {
+    accessorKey: 'name',
+    header: 'Obra',
+    cell: ({ row }) => {
+      const w = row.original;
+      const ficha = obraFicha(w);
+      return h('span', { class: 'flex min-w-0 flex-col leading-tight' }, [
+        ficha
+          ? h(RouterLink, { to: `/obras/${ficha.id}`, class: 'truncate font-medium text-fg underline-offset-2 hover:underline' }, () => ficha.nombre)
+          : h('span', { class: 'truncate text-fg', title: w.name }, w.name),
+        h('span', { class: 'truncate text-xs text-muted-fg', title: mandanteDe(w) }, [workEstado(w), mandanteDe(w) ? ` · ${mandanteDe(w)}` : '']),
+      ]);
+    },
+  },
+  { accessorKey: 'documents', header: 'Docs.', meta: { align: 'right' }, cell: ({ getValue }) => h('span', { class: 'tabular-nums' }, getValue()) },
+  {
+    id: 'monto',
+    accessorFn: r => amountOf(r.amount),
+    header: `Neto ${unitLabel(mainCur.value)}`,
+    meta: { align: 'right' },
+    cell: ({ getValue }) => h('span', { class: 'whitespace-nowrap font-medium text-fg tabular-nums' }, String(getValue() ?? '—').replace(/^UF\s/, '').replace(/^\$\s/, '$')),
+  },
+]);
+
+// Trimestres frente a los del año anterior; el trimestre en curso se rotula "parcial".
+const quarterChart = computed(() => {
+  const cur = mainCur.value;
+  const now = seriesOf(dataYear.value)?.[cur];
+  const before = seriesOf(dataYear.value - 1)?.[cur];
+  if (!Array.isArray(now)) return null;
+  const sumQ = (vals, q) => {
+    const slice = (vals || []).slice(q * 3, q * 3 + 3);
+    return slice.some(v => v != null) ? slice.reduce((t, v) => t + (Number(v) || 0), 0) : null;
+  };
+  const last = monthsWithData(now) - 1;
+  const labels = [0, 1, 2, 3].map(q => {
+    const partial = openYear.value && last >= q * 3 && last < q * 3 + 2;
+    return `T${q + 1}${partial ? ' parcial' : ''}`;
+  });
+  return {
+    labels,
+    unit: unitLabel(cur),
+    series: [
+      ...(Array.isArray(before) ? [{ name: String(dataYear.value - 1), color: 'var(--fin-anio-2)', values: [0, 1, 2, 3].map(q => sumQ(before, q)) }] : []),
+      { name: String(dataYear.value), color: 'var(--naranjo)', values: [0, 1, 2, 3].map(q => sumQ(now, q)) },
+    ],
+  };
+});
+const quarterLabel = computed(() => {
+  const c = quarterChart.value;
+  if (!c) return '';
+  return `Ventas por trimestre en ${unitLabel(mainCur.value)}: ${c.series.map(s => `${s.name} ${s.values.map((v, i) => `${c.labels[i]} ${money(v, mainCur.value)}`).join(', ')}`).join('; ')}`;
+});
+// Saldo por facturar (lib/obraFinanzas).
+const backlog = computed(() => {
+  const b = data.value?.backlog_comercial;
+  if (!b) return null;
+  const obras = (b.obras || []).map(r => {
+    const s = saldoPorFacturar({ contrato: r.contrato_base_uf, cursado: r.cursado_edp_uf }, r.adicionales_aprobados_uf);
+    return s ? { ...r, contrato_total_uf: s.total, saldo_por_facturar_uf: s.saldo, pct_facturado: s.pctCursado } : r;
+  });
+  return { ...b, obras };
+});
+// Cursado en EDP no es facturado: el libro importado llega hasta su corte.
+const notaLibro = computed(() => (ov.value?.cutoff
+  ? `Los EDP cursados después del ${ov.value.cutoff} aún no están en el libro de ventas importado: por eso no aparecen como facturados.`
+  : 'Cursado en EDP no es lo mismo que facturado en el libro de ventas.'));
+const backlogChart = computed(() => {
+  const rows = backlog.value?.obras || [];
+  if (!rows.length) return null;
+  return {
+    labels: rows.map(r => r.obra_nombre),
+    unit: 'UF',
+    stacked: true,
+    horizontalNarrow: true,
+    series: [
+      { name: 'Cursado en EDP', values: rows.map(r => Number(r.cursado_edp_uf) || 0), colors: rows.map(r => obraColor(r.obra_id || r.obra_nombre)) },
+      { name: 'Saldo por facturar', color: 'var(--chart-previo)', values: rows.map(r => Number(r.saldo_por_facturar_uf) || 0) },
+    ],
+  };
+});
+const backlogColumns = [
+  { accessorKey: 'obra_nombre', header: 'Obra' },
+  { accessorKey: 'mandante', header: 'Mandante', cell: ({ row }) => h('span', { class: 'text-fg-2' }, row.original.mandante || '—') },
+  { accessorKey: 'contrato_base_uf', header: 'Contrato UF', meta: { align: 'right' }, cell: ({ getValue }) => num(getValue()) },
+  { accessorKey: 'adicionales_aprobados_uf', header: 'Adicionales UF', meta: { align: 'right' }, cell: ({ getValue }) => num(getValue()) },
+  { accessorKey: 'contrato_total_uf', header: 'Vigente UF', meta: { align: 'right' }, cell: ({ getValue }) => num(getValue()) },
+  { accessorKey: 'cursado_edp_uf', header: 'EDP cursado UF', meta: { align: 'right' }, cell: ({ getValue }) => num(getValue()) },
+  { accessorKey: 'saldo_por_facturar_uf', header: 'Por facturar UF', meta: { align: 'right' }, cell: ({ getValue }) => h('span', { class: 'font-medium text-fg' }, num(getValue())) },
+  {
+    accessorKey: 'pct_facturado',
+    header: '% cursado',
+    meta: { align: 'right' },
+    cell: ({ getValue }) => h('span', { class: 'inline-flex items-center justify-end gap-2' }, [
+      h('span', { class: 'hidden h-1.5 w-16 bg-[color-mix(in_srgb,var(--d-finanzas)_18%,transparent)] sm:block', 'aria-hidden': 'true' }, [h('span', { class: 'block h-full bg-[var(--d-finanzas)]', style: { width: `${Math.min(100, Number(getValue()) || 0)}%` } })]),
+      percent(getValue(), 1),
+    ]),
+  },
+];
+const backlogFooter = computed(() => {
+  const rows = backlog.value?.obras;
+  if (!rows?.length) return null;
+  const sum = key => rows.reduce((acc, r) => acc + Number(r[key] || 0), 0);
+  const vigente = sum('contrato_total_uf');
+  const cursado = sum('cursado_edp_uf');
+  return {
+    contrato_base_uf: num(sum('contrato_base_uf')),
+    adicionales_aprobados_uf: num(sum('adicionales_aprobados_uf')),
+    contrato_total_uf: num(vigente),
+    cursado_edp_uf: num(cursado),
+    saldo_por_facturar_uf: num(sum('saldo_por_facturar_uf')),
+    pct_facturado: vigente ? percent((cursado / vigente) * 100, 1) : '—',
+  };
+});
+
+// ---------------------------------------------------------------- Exportar e imprimir
+const filtroTexto = computed(() => [
+  `Año ${dataYear.value ?? ''}`,
+  rubros.value.length ? rubros.value.map(k => rubroName.value[k]).join(', ') : 'Todos los tipos de obra',
+  range.value ? `${months.value[range.value[0]]?.label} a ${months.value[range.value[1]]?.label}` : '',
+  mirrorOn.value ? 'UF y $' : unitLabel(currency.value),
+].filter(Boolean).join(' · '));
+
+// CSV de lo filtrado: las tres tablas del Excel (mensual, anual y por rubro) en UF y $.
+function exportCsv() {
+  const rows = [['Ventas Tocal'], ['Filtros', filtroTexto.value], []];
+  const s = [...monthlySeries.value].sort((a, b) => a.year - b.year);
+  rows.push(['Comparativo mensual', ...s.flatMap(x => [`${x.year} UF`, `${x.year} $`])]);
+  (data.value?.monthly?.months || MESES).forEach((mes, m) => {
+    rows.push([mes, ...s.flatMap(x => (inRange(months.value, range.value, x.year, m) ? [x.uf?.[m] ?? null, x.clp?.[m] ?? null] : [null, null]))]);
+  });
+  rows.push([]);
+  const uf = annualSeries(data.value, rubros.value, 'uf');
+  const pesos = annualSeries(data.value, rubros.value, 'clp');
+  rows.push(['Ventas por año', 'UF', '$']);
+  uf.years.forEach((y, i) => rows.push([y, uf.values?.[i] ?? null, pesos.values?.[i] ?? null]));
+  rows.push([]);
+  const ru = rubroSeries('uf');
+  const rc = rubroSeries('clp');
+  rows.push(['Ventas por rubro', ...ru.flatMap(x => [`${x.name} UF`, `${x.name} $`])]);
+  sectorYears.value.forEach((y, i) => rows.push([y, ...ru.flatMap((x, k) => [x.values[i], rc[k]?.values[i] ?? null])]));
+  downloadText(toCsv(rows), `ventas_tocal_${dataYear.value}${rubros.value.length ? `_${rubros.value.join('-')}` : ''}.csv`);
+}
+function printDashboard() {
+  window.print();
+}
 </script>
 
 <template>
-  <div class="stack">
-    <!-- CABECERA Y CONTROLES DE MONEDA / FILTROS -->
-    <div class="page-heading" style="margin-bottom:4px">
-      <div class="page-heading__titles">
-        <div class="eyebrow">Control Comercial y Facturación</div>
-        <h1 class="page-title display">Ventas {{ data?.year || '' }}</h1>
-        <p class="page-description">
-          Facturación neta de Constructora Tocal Limitada · Las notas de crédito restan automáticamente.
-        </p>
-      </div>
-
-      <div class="page-actions">
-        <!-- Selector UF / Pesos -->
-        <div class="segmented" role="group" aria-label="Moneda de las cifras">
-          <button
-            type="button"
-            class="segmented__item"
-            :class="{ 'is-active': currency === 'uf' }"
-            :aria-pressed="currency === 'uf'"
-            @click="currency = 'uf'"
-          >
-            UF
-          </button>
-          <button
-            type="button"
-            class="segmented__item"
-            :class="{ 'is-active': currency === 'clp' }"
-            :aria-pressed="currency === 'clp'"
-            @click="currency = 'clp'"
-          >
-            Pesos ($)
-          </button>
+  <div class="sales-dashboard flex flex-col gap-6">
+    <PageHeader title="Ventas Tocal" domain="finanzas" :icon="TrendingUp" meta="Facturación neta del libro de ventas, en UF del día de cada documento y en pesos. Las notas de crédito restan.">
+      <template #actions>
+        <div class="flex flex-wrap items-center gap-2 print:hidden">
+          <Button variant="ghost" size="sm" :disabled="!data" @click="exportCsv">
+            <Download aria-hidden="true" />
+            Descargar CSV
+          </Button>
+          <Button variant="ghost" size="sm" :disabled="!data" @click="printDashboard">
+            <Printer aria-hidden="true" />
+            Imprimir PDF
+          </Button>
+          <Button as-child variant="outline" size="sm">
+            <RouterLink to="/ventas/libro">
+              <BookOpen aria-hidden="true" />
+              Libro de ventas
+            </RouterLink>
+          </Button>
+          <Button as-child variant="outline" size="sm">
+            <RouterLink to="/ventas/importar">
+              <FileSpreadsheet aria-hidden="true" />
+              Importar planilla
+            </RouterLink>
+          </Button>
+          <Button as-child size="sm">
+            <RouterLink to="/ventas/documentos/nuevo">
+              <Plus aria-hidden="true" />
+              Registrar documento
+            </RouterLink>
+          </Button>
         </div>
+      </template>
+    </PageHeader>
 
-        <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px">
-          <span>Año</span>
-          <select v-model="year" style="min-width:96px">
-            <option v-for="y in data?.years || []" :key="y" :value="y">{{ y }}</option>
-          </select>
-        </label>
+    <p class="hidden text-sm text-fg-2 print:block">{{ filtroTexto }} · Impreso el {{ fechaHoy() }}</p>
 
-        <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px">
-          <span>Rubro</span>
-          <select v-model="rubro" style="min-width:150px">
-            <option value="">Todos los rubros</option>
-            <option v-for="[key, label] in data?.rubros || []" :key="key" :value="key">{{ label }}</option>
-          </select>
-        </label>
+    <SalesFilterBar
+      v-if="data"
+      v-model:year="year"
+      v-model:rubros="rubros"
+      v-model:range="range"
+      v-model:currency="currency"
+      v-model:mirror="mirror"
+      class="-mt-2"
+      :years="years"
+      :rubro-list="rubroList"
+      :months="months"
+      :current="dataYear"
+      :loading-year="loadingYear"
+      :can-mirror="canMirror"
+    />
 
-        <RouterLink class="btn btn-ghost" to="/ventas/documentos">
-          <BookOpen :size="16" />
-          <span>Libro de ventas</span>
-        </RouterLink>
-        <RouterLink class="btn btn-ghost" to="/ventas/importar">
-          <FileSpreadsheet :size="16" />
-          <span>Importar XLSX</span>
-        </RouterLink>
-        <RouterLink class="btn btn-primary" to="/ventas/documentos/nuevo">
-          <Plus :size="16" />
-          <span>Registrar documento</span>
-        </RouterLink>
-      </div>
-    </div>
+    <ErrorState v-if="error && data" :message="error" @retry="load" />
+    <TocalLoader v-else-if="!data && (loading || error)" variante="pantalla" texto="Cargando ventas" texto-error="No se pudieron cargar las ventas" :error="error" volver @reintentar="load" />
 
-    <p v-if="error" class="notice bad" role="alert">{{ error }}</p>
-    <p v-else-if="loading && !data">Cargando estadísticas comerciales…</p>
-
-    <template v-if="data">
-      <!-- FILA 1: KPIS PRINCIPALES (FACTURADO, MISMO PERIODO ANTERIOR, PROYECCIÓN ANUAL) -->
-      <div class="exec-kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr))">
-        <StatTile
-          :label="`Facturado ${data.year}`"
-          :value="moneyVal(ov.total)"
-          focal
-        >
-          <template #icon>
-            <span class="kpi-icon kpi-icon--orange">
-              <TrendingUp :size="20" />
-            </span>
-          </template>
-          <template #hint>
-            <span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap">
-              <strong>{{ moneyVal(ov.total_alt) }}</strong>
-              <span>·</span>
-              <span style="display:inline-flex;align-items:center;gap:4px">
-                <Calendar :size="12" /> Corte al {{ ov.cutoff }}
-              </span>
-            </span>
-          </template>
-        </StatTile>
-
-        <StatTile
-          :label="ov.previous_label || `Mismo periodo ${data.year - 1}`"
-          :value="moneyVal(ov.previous)"
-          :hint="ov.previous_hint"
-        >
-          <template #icon>
-            <span class="kpi-icon kpi-icon--blue">
-              <Clock :size="20" />
-            </span>
-          </template>
-          <template #hint>
-            <span v-if="ov.variation" :class="ov.variation_tone === 'ok' ? 'kpi-trend kpi-trend--up' : 'kpi-trend kpi-trend--bad'">
-              {{ ov.variation_tone === 'ok' ? '▲' : '▼' }} {{ ov.variation }} variación · {{ ov.previous_hint }}
-            </span>
-            <span v-else>{{ ov.previous_hint || 'Sin ventas para comparar' }}</span>
-          </template>
-        </StatTile>
-
-        <StatTile
-          label="Proyección anual"
-          :value="moneyVal(ov.projection)"
-          :hint="`Promedio mensual ${moneyVal(ov.average)} en ${ov.months_text || 'el año'}`"
-        >
-          <template #icon>
-            <span class="kpi-icon kpi-icon--amber">
-              <Activity :size="20" />
-            </span>
-          </template>
-        </StatTile>
-      </div>
-
-      <!-- FILA 2: KPIS SECUNDARIOS (DOCUMENTOS, NOTAS DE CRÉDITO, CLIENTES, OBRAS) -->
-      <div class="exec-kpi-grid">
-        <StatTile
-          label="Documentos emitidos"
-          :value="num(ov.documents ?? data.sales?.documents)"
-          :hint="ov.documents_hint"
-        >
-          <template #icon>
-            <span class="kpi-icon kpi-icon--blue">
-              <FileText :size="20" />
-            </span>
-          </template>
-        </StatTile>
-
-        <StatTile
-          label="Notas de crédito"
-          :value="moneyVal(ov.credits)"
-          :hint="ov.credits_hint"
-          :tone="ov.credits_tone"
-        >
-          <template #icon>
-            <span class="kpi-icon kpi-icon--red">
-              <Receipt :size="20" />
-            </span>
-          </template>
-        </StatTile>
-
-        <StatTile
-          label="Clientes facturados"
-          :value="num(ov.clients_count ?? data.sales?.clients_count)"
-          :hint="ov.top_client ? `Principal: ${ov.top_client}` : `Sin clientes en ${data.year}`"
-        >
-          <template #icon>
-            <span class="kpi-icon kpi-icon--orange">
-              <Users :size="20" />
-            </span>
-          </template>
-        </StatTile>
-
-        <StatTile
-          label="Obras facturadas"
-          :value="num(ov.works_count ?? data.sales?.works_count)"
-          :hint="`Ticket medio ${ov.ticket || '—'} por factura`"
-        >
-          <template #icon>
-            <span class="kpi-icon kpi-icon--amber">
-              <Building2 :size="20" />
-            </span>
-          </template>
-        </StatTile>
-      </div>
-
-      <!-- FILA 3: VENTAS POR MES + PARTICIPACIÓN POR RUBRO -->
-      <div class="grid-aside" style="grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr)">
-        <PageCard title="Ventas por mes" :description="ov.monthly_description || `Evolución comparativa en ${currency.toUpperCase()}`">
-          <DataChart type="monthly" :data="data.monthly" :currency="currency" :height="320" />
-        </PageCard>
-
-        <PageCard title="Por rubro" :description="ov.sectors_description || `Participación sobre lo facturado en ${data.year}`">
-          <template v-if="ov.sectors?.length">
-            <DataChart type="share" :data="data.share" :currency="currency" :height="185" />
-            <ul style="list-style:none;padding:0;margin:12px 0 0;display:grid;gap:10px">
-              <li v-for="s in ov.sectors" :key="s.key" style="display:grid;gap:4px">
-                <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.8rem">
-                  <span style="display:inline-flex;align-items:center;gap:6px;font-weight:650">
-                    <i :class="`dot dot-${s.key}`"></i>
-                    {{ s.name }}
-                    <small class="muted">{{ s.pct }}</small>
-                  </span>
-                  <strong>{{ moneyVal(s.amount) }}</strong>
-                </div>
-                <div class="progress-track" style="height:6px">
-                  <div class="progress-fill" :style="{ width: `${s.width}%` }"></div>
-                </div>
-              </li>
-            </ul>
-          </template>
-          <p v-else class="muted">Sin ventas registradas en este año.</p>
-        </PageCard>
-      </div>
-
-      <!-- FILA 4: HISTÓRICO ANUAL Y RUBROS APILADOS -->
-      <div class="grid-2">
-        <PageCard title="Ventas por año" description="Serie histórica completa; el año seleccionado se destaca en naranjo">
-          <DataChart type="annual" :data="data.annual" :currency="currency" :height="280" />
-        </PageCard>
-
-        <PageCard title="Rubros por año" description="Últimos 6 años apilados según especialidad">
-          <DataChart type="sector" :data="data.sector" :currency="currency" :height="280" />
-        </PageCard>
-      </div>
-
-      <!-- FILA 5: RANKING DE PRINCIPALES CLIENTES Y OBRAS FACTURADAS -->
-      <div class="grid-2">
-        <PageCard title="Principales clientes" :description="ov.clients_description">
-          <div class="tbl-wrap">
-            <table class="tbl">
-              <thead>
-                <tr>
-                  <th>Cliente</th>
-                  <th class="text-center">Docs.</th>
-                  <th class="text-right">Neto</th>
-                  <th>Participación</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="c in ov.clients || []" :key="c.rut + c.name">
-                  <td>
-                    <strong style="display:block">{{ c.name }}</strong>
-                    <small class="muted">{{ c.rut }}</small>
-                  </td>
-                  <td class="text-center">{{ c.documents }}</td>
-                  <td class="text-right"><strong>{{ moneyVal(c.amount) }}</strong></td>
-                  <td style="min-width:130px">
-                    <div style="display:flex;align-items:center;gap:8px">
-                      <div class="progress-track" style="flex:1;height:6px">
-                        <div class="progress-fill" :style="{ width: `${c.width}%` }"></div>
-                      </div>
-                      <span style="font-size:0.75rem;font-weight:650;min-width:42px;text-align:right">{{ c.pct }}</span>
-                    </div>
-                  </td>
-                </tr>
-                <tr v-if="!ov.clients?.length">
-                  <td colspan="4" class="muted">Sin ventas registradas en {{ data.year }}.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p v-if="ov.more_clients" class="muted" style="margin-top:10px;font-size:0.78rem">
-            Y {{ ov.more_clients }} cliente(s) más en el libro de ventas.
+    <div v-if="data" v-entrada class="contents">
+        <section aria-labelledby="ventas-resumen" class="flex flex-col gap-2" :aria-busy="loading || undefined">
+          <h2 id="ventas-resumen" class="sr-only">Resumen del año</h2>
+          <p
+            v-if="staleBook"
+            role="status"
+            class="flex flex-wrap items-center gap-x-3 gap-y-1 notice notice-warn"
+            data-testid="ventas-libro-desactualizado"
+          >
+            <span class="font-medium">Libro importado hasta {{ ov.cutoff }}</span>
+            <span class="text-fg-2">La variación y el promedio usan solo los meses cerrados con datos; la proyección queda pendiente hasta importar el resto del año.</span>
+            <RouterLink to="/ventas/importar" class="font-medium text-naranjo-text underline-offset-2 hover:underline print:hidden">Importar planilla</RouterLink>
           </p>
-        </PageCard>
+          <SalesKpis :items="kpis" />
+          <p v-if="detalle" class="text-xs text-muted-fg tabular-nums">{{ detalle }}</p>
+        </section>
 
-        <PageCard title="Obras facturadas" :description="ov.works_description">
-          <div class="tbl-wrap">
-            <table class="tbl">
-              <thead>
-                <tr>
-                  <th>Obra</th>
-                  <th>Cliente</th>
-                  <th class="text-center">Docs.</th>
-                  <th class="text-right">Neto</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="w in ov.works || []" :key="w.name + w.client">
-                  <td><strong>{{ w.name }}</strong></td>
-                  <td class="muted">{{ w.client }}</td>
-                  <td class="text-center">{{ w.documents }}</td>
-                  <td class="text-right"><strong>{{ moneyVal(w.amount) }}</strong></td>
-                </tr>
-                <tr v-if="!ov.works?.length">
-                  <td colspan="4" class="muted">Sin obras facturadas en {{ data.year }}.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p v-if="ov.more_works" class="muted" style="margin-top:10px;font-size:0.78rem">
-            Y {{ ov.more_works }} obra(s) más en el libro de ventas.
-          </p>
-        </PageCard>
-      </div>
-
-      <!-- FASE 9 BLOQUE 4 (DASHBOARD VENTAS TOCAL 2026 REV01.xlsx): DESEMPEÑO TRIMESTRAL Q1-Q4 -->
-      <PageCard
-        v-if="data.quarters?.length"
-        :title="`Concentración Trimestral de Facturación ${data.year} (Q1 – Q4)`"
-        description="Evolución por trimestre comercial en UF, Pesos ($) y volumen de documentos emitidos"
-      >
-        <div class="stat-grid cols-4">
-          <div
-            v-for="q in data.quarters"
-            :key="q.quarter"
-            class="card"
-            style="padding:14px;border-top:3px solid #ea580c"
-          >
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <strong style="font-size:0.9rem;color:#0f172a">{{ q.label }}</strong>
-              <span class="badge">{{ q.documents }} docs</span>
+        <!-- 1. Comparativo mensual por año (UF / $ del Excel) -->
+        <section aria-labelledby="ventas-mensual" class="flex flex-col gap-3">
+          <div class="flex flex-wrap items-end justify-between gap-2">
+            <div class="flex min-w-0 flex-col gap-1">
+              <h2 id="ventas-mensual" class="text-base font-semibold text-fg">Comparativo mensual por año</h2>
+              <p class="text-sm text-muted-foreground">
+                {{ dataYear }} en naranjo; {{ dataYear - 1 }} y {{ dataYear - 2 }} en tonos de finanzas. Clic en una barra para ver solo ese mes.
+                <template v-if="multiRubro">Con varios tipos de obra, el mensual muestra todos: el servidor filtra uno a la vez.</template>
+              </p>
             </div>
-            <div style="font-size:1.25rem;font-weight:800;margin-top:6px;color:#ea580c">
-              UF {{ num(q.uf) }}
+            <div role="group" aria-label="Vista del comparativo" class="inline-flex h-8 rounded-md border border-input bg-card p-0.5 print:hidden">
+              <button
+                v-for="[key, label] in [['mensual', 'Mensual'], ['acumulado', 'Acumulado']]"
+                :key="key"
+                type="button"
+                :aria-pressed="monthlyMode === key"
+                :class="cn('h-7 rounded-sm px-3 text-sm transition-colors duration-100', monthlyMode === key ? 'bg-muted font-medium text-fg' : 'text-muted-fg hover:text-fg')"
+                @click="monthlyMode = key"
+              >
+                {{ label }}
+              </button>
             </div>
-            <small class="muted">$ {{ num(q.clp) }} CLP</small>
           </div>
-        </div>
-      </PageCard>
+          <div :class="cn('grid gap-4', mirrorOn && 'grid-cols-2')">
+            <ChartCard v-for="cur in currencies" :key="cur" :title="unitLabel(cur)" :unit="monthlyMode === 'acumulado' ? 'acumulado' : 'por mes'" domain="finanzas" :empty="!hasCurrency(cur)" empty-text="El servidor no entregó esta serie en esta moneda.">
+              <ul class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-2" aria-hidden="true">
+                <li v-for="s in [...monthlySeries].sort((a, b) => a.year - b.year)" :key="s.year" class="inline-flex items-center gap-1.5 tabular-nums">
+                  <span :class="['size-2.5 rounded-xs', s.year === dataYear ? 'bg-naranjo' : s.year === dataYear - 1 ? 'bg-[var(--fin-anio-1)]' : 'bg-[var(--fin-anio-2)]']" />
+                  {{ s.year }}
+                </li>
+              </ul>
+              <SalesChart :build="monthlyBuilds[cur]" :height="300" :narrow-height="260" :label="monthlyLabel(cur)" data-testid="ventas-chart-mensual" @select="onMonthSelect" />
+            </ChartCard>
+          </div>
+          <details class="group rounded-lg border border-border bg-card">
+            <summary class="flex h-10 cursor-pointer items-center justify-between gap-2 px-4 text-sm font-medium text-fg">
+              Tabla del comparativo mensual
+              <span class="text-xs font-normal text-muted-fg tabular-nums">Total {{ rangeLabel }}: {{ money(rangeTotal(mainCur), mainCur) }}</span>
+            </summary>
+            <div class="border-t border-border p-3">
+              <DataTable
+                ref="monthTable"
+                :columns="monthColumns"
+                :data="monthRows"
+                :footer="monthFooter"
+                footer-label="Total"
+                :searchable="false"
+                :column-toggle="false"
+                :exportable="false"
+                mobile-table
+                :page-size="12"
+                density="compact"
+                :export-filename="`ventas_mensuales_${dataYear}`"
+                caption="Comparativo mensual por año"
+                empty-title="Sin ventas registradas en el período"
+              />
+            </div>
+          </details>
+        </section>
 
-      <!-- FASE 5 Y FASE 15 (DASHBOARD VENTAS TOCAL 2026 REV01.xlsx): BACKLOG COMERCIAL CONTRATADO VS. FACTURADO EDP EN UF Y RETENCIONES 5% POR LIBERAR -->
-      <PageCard
-        v-if="data.backlog_comercial?.obras?.length"
-        title="Backlog Comercial, Flujo Proyectado y Fondo de Retenciones (5%) por Obra"
-        description="Cruce ejecutivo entre el monto total contratado (incluyendo adicionales aprobados), lo cursado en Estados de Pago, el Fondo de Retenciones 5% por liberar en Recepción Final y el saldo por facturar"
-      >
-        <template #actions>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="btn btn-ghost btn-sm" @click="printBacklogAndRetentionsReport">
-              🖨️ Informe Cartera y Retenciones 5% (PDF)
-            </button>
-            <button type="button" class="btn btn-ghost btn-sm" @click="exportBacklogComercialCsv">
-              📥 Exportar Backlog y Retenciones (CSV)
-            </button>
+        <!-- 2. Ventas por año (VENTAS UF / VENTAS $ del Excel) -->
+        <section aria-labelledby="ventas-anual" class="flex flex-col gap-3">
+          <div class="flex min-w-0 flex-col gap-1">
+            <h2 id="ventas-anual" class="text-base font-semibold text-fg">Ventas por año</h2>
+            <p class="text-sm text-muted-foreground">
+              {{ years[0] }} a {{ years.at(-1) }}. El año elegido va en naranjo<template v-if="partialLabel">; el rayado marca {{ currentYear }}, {{ partialLabel }}</template>. Clic en un año para verlo.
+            </p>
           </div>
-        </template>
-        <div class="stat-grid cols-4" style="margin-bottom:16px">
-          <StatTile
-            label="Total Cartera Contratada"
-            :value="`UF ${num(data.backlog_comercial.total_contratado_uf)}`"
-            hint="Contratos base + adicionales aprobados"
-          />
-          <StatTile
-            label="Total Cursado / Facturado EDP"
-            :value="`UF ${num(data.backlog_comercial.total_facturado_uf)}`"
-            hint="Estados de pago aprobados y facturados"
-            tone="ok"
-          />
-          <StatTile
-            label="Fondo Retenciones 5% por Liberar"
-            :value="`UF ${num(totalRetencionesPorLiberarUf, 2)}`"
-            hint="Garantía retenida liberable contra Recepción DOM/SEC"
-            tone="warn"
-          />
-          <StatTile
-            label="Backlog Pendiente por Facturar"
-            :value="`UF ${num(data.backlog_comercial.total_por_facturar_uf)}`"
-            hint="Flujo futuro disponible en contratos vigentes"
-            focal
-          />
-        </div>
-        <div class="tbl-wrap">
-          <table class="tbl">
-            <thead>
-              <tr>
-                <th>Obra / Proyecto</th>
-                <th>Mandante</th>
-                <th class="text-right">Contrato Base (UF)</th>
-                <th class="text-right">Adicionales Aprob. (UF)</th>
-                <th class="text-right">Total Vigente (UF)</th>
-                <th class="text-right">Cursado EDP (UF)</th>
-                <th class="text-right">Retención 5% (UF)</th>
-                <th class="text-right">Backlog por Facturar (UF)</th>
-                <th>% Facturado</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="ob in data.backlog_comercial.obras" :key="ob.obra_id">
-                <td><strong>{{ ob.obra_nombre }}</strong></td>
-                <td class="muted">{{ ob.mandante }}</td>
-                <td class="text-right">UF {{ num(ob.contrato_base_uf) }}</td>
-                <td class="text-right">UF {{ num(ob.adicionales_aprobados_uf) }}</td>
-                <td class="text-right"><strong>UF {{ num(ob.contrato_total_uf) }}</strong></td>
-                <td class="text-right" style="color:#15803d;font-weight:700">UF {{ num(ob.cursado_edp_uf) }}</td>
-                <td class="text-right" style="color:#b45309;font-weight:700">UF {{ num((ob.cursado_edp_uf || 0) * 0.05, 2) }}</td>
-                <td class="text-right" style="color:#ea580c;font-weight:800">UF {{ num(ob.saldo_por_facturar_uf) }}</td>
-                <td style="min-width:120px">
-                  <div style="display:flex;align-items:center;gap:8px">
-                    <div class="progress-track" style="flex:1;height:6px">
-                      <div class="progress-fill" :style="{ width: `${Math.min(100, ob.pct_facturado)}%` }"></div>
-                    </div>
-                    <span style="font-size:0.75rem;font-weight:700">{{ ob.pct_facturado }}%</span>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </PageCard>
+          <div :class="cn('grid gap-4', mirrorOn && 'grid-cols-2')">
+            <ChartCard v-for="cur in currencies" :key="cur" :title="`Ventas ${unitLabel(cur)}`" :unit="rubros.length ? 'tipos de obra filtrados' : ''" domain="finanzas" :empty="!annualBuilds[cur]?.values" empty-text="El servidor no entregó esta serie en esta moneda.">
+              <SalesChart :build="annualBuilds[cur].build" :height="260" :narrow-height="240" :label="annualLabel(cur)" data-testid="ventas-chart-anual" @select="onYearSelect" />
+            </ChartCard>
+          </div>
+        </section>
 
-      <!-- FASE 30 BLOQUE 1: CONTROL DE BOLETAS DE GARANTÍA BANCARIAS, PÓLIZAS EN UF Y POST-VENTA -->
-      <PageCard
-        title="Custodia de Boletas de Garantía Bancarias, Pólizas de Seguro y Liberación de Línea de Crédito (UF)"
-        description="Seguimiento de cauciones entregadas a mandantes por Anticipo, Fiel Cumplimiento de Contrato (FCC) y Correcta Ejecución de Obra / Post-Venta"
-      >
-        <template #actions>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="btn btn-ghost btn-sm" @click="printGuaranteeBondsReport">
-              🖨️ Informe Boletas de Garantía (PDF)
-            </button>
-            <button type="button" class="btn btn-ghost btn-sm" @click="exportGuaranteeBondsCsv">
-              📥 Exportar Garantías (CSV)
-            </button>
+        <!-- 3. Ventas por rubro (VENTAS X RUBRO UF / $ del Excel) -->
+        <section aria-labelledby="ventas-rubro" class="flex flex-col gap-3">
+          <div class="flex flex-wrap items-end justify-between gap-2">
+            <div class="flex min-w-0 flex-col gap-1">
+              <h2 id="ventas-rubro" class="text-base font-semibold text-fg">Ventas por tipo de obra</h2>
+              <p class="text-sm text-muted-foreground">Cada tipo de obra con su color. Clic en la leyenda o en una barra para filtrar.</p>
+            </div>
+            <div role="group" aria-label="Forma de las barras" class="inline-flex h-8 rounded-md border border-input bg-card p-0.5 print:hidden">
+              <button
+                v-for="[key, label] in [[false, 'Agrupadas'], [true, 'Apiladas']]"
+                :key="label"
+                type="button"
+                :aria-pressed="rubroStacked === key"
+                :class="cn('h-7 rounded-sm px-3 text-sm transition-colors duration-100', rubroStacked === key ? 'bg-muted font-medium text-fg' : 'text-muted-fg hover:text-fg')"
+                @click="rubroStacked = key"
+              >
+                {{ label }}
+              </button>
+            </div>
           </div>
-        </template>
-        <div class="tbl-wrap">
-          <table class="tbl" style="font-size:12.5px">
-            <thead>
-              <tr>
-                <th>Código</th>
-                <th>Obra / Mandante</th>
-                <th>Tipo de Garantía / Emisor</th>
-                <th class="text-right">Monto Caución</th>
-                <th>Vencimiento</th>
-                <th>Hito de Devolución / Canje</th>
-                <th>Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="bg in BOLETAS_GARANTIA_POLIZAS" :key="bg.codigo">
-                <td><code>{{ bg.codigo }}</code></td>
-                <td><strong>{{ bg.obra }}</strong><br><small class="muted">{{ bg.mandante }}</small></td>
-                <td><strong>{{ bg.tipo_garantia }}</strong><br><small class="muted">{{ bg.entidad_emisora }}</small></td>
-                <td class="text-right"><strong>UF {{ num(bg.monto_uf) }}</strong></td>
-                <td>{{ bg.fecha_vencimiento }}</td>
-                <td class="muted">{{ bg.hito_devolucion }}</td>
-                <td><span class="badge" style="background:#fef3c7;color:#b45309;font-weight:700">{{ bg.estado }}</span></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </PageCard>
-
-      <!-- FASE 36 BLOQUE 4: VELOCIDAD DE CONVERSIÓN DE AVANCE A CAJA (CICLO DSO POR MANDANTE) -->
-      <PageCard
-        title="Velocidad de Conversión de Avance a Caja (`Ciclo DSO: Revisión ITO → HES/OC → Factura SII → Pago Bancario`)"
-        description="Monitoreo de tiempos reales de aprobación de Estados de Pago y abono en cuenta corriente por mandante (Ley N° 21.131)"
-      >
-        <template #actions>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="btn btn-ghost btn-sm" @click="printDsoByMandanteReport">
-              🖨️ Informe Ciclo DSO Mandantes (PDF)
-            </button>
-            <button type="button" class="btn btn-ghost btn-sm" @click="exportDsoByMandanteCsv">
-              📥 Exportar DSO (CSV)
-            </button>
-          </div>
-        </template>
-        <div class="tbl-wrap">
-          <table class="tbl" style="font-size:12.5px">
-            <thead>
-              <tr>
-                <th>Mandante / Cliente Principal</th>
-                <th class="text-center">1. Revisión ITO</th>
-                <th class="text-center">2. Emisión HES / OC</th>
-                <th class="text-center">3. Pago Factura SII</th>
-                <th>Ciclo Total (`DSO`)</th>
-                <th>Clasificación Solvencia</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="dso in CICLO_COBRO_DSO_MANDANTES" :key="dso.mandante">
-                <td><strong>{{ dso.mandante }}</strong><br><small class="muted">{{ dso.rubro }}</small></td>
-                <td class="text-center">{{ dso.dias_aprobacion_ito }}</td>
-                <td class="text-center">{{ dso.dias_emision_hes_oc }}</td>
-                <td class="text-center">{{ dso.dias_pago_factura_sii }}</td>
-                <td><span class="badge" style="background:#dcfce7;color:#166534;font-weight:700">{{ dso.dso_total_dias }}</span></td>
-                <td><strong>{{ dso.riesgo_credito }}</strong></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </PageCard>
-
-      <!-- FASE 39 BLOQUE 1: PIPELINE DE LICITACIONES PRIVADAS, ESTUDIO DE PROPUESTAS Y TRASPASO A PRESUPUESTO OBJETIVO ONDAC -->
-      <PageCard
-        title="Pipeline de Licitaciones Privadas, Estudio de Propuestas y Traspaso a `Presupuesto Objetivo Ondac` (`ENCARGADO DE OFICINA TECNICA.doc`)"
-        description="Seguimiento comercial de ofertas en estudio para COPEC, Esmax/Aramco y ENEX, desglosando Costo Directo Objetivo (78%), Gastos Generales (9%) y Utilidad Esperada (13%)"
-      >
-        <template #actions>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="btn btn-ghost btn-sm" @click="printTendersPipelineReport">
-              🖨️ Acta Comité Licitaciones (PDF)
-            </button>
-            <button type="button" class="btn btn-ghost btn-sm" @click="exportTendersPipelineCsv">
-              📥 Exportar Pipeline (CSV)
-            </button>
-          </div>
-        </template>
-        <div class="tbl-wrap">
-          <table class="tbl" style="font-size:12.5px">
-            <thead>
-              <tr>
-                <th>Código</th>
-                <th>Licitación / Proyecto en Estudio</th>
-                <th class="text-right">Oferta Neta UF</th>
-                <th class="text-right">Costo Directo (`78%`)</th>
-                <th class="text-right">Gastos Grales. (`9%`)</th>
-                <th class="text-right">Utilidad (`13%`)</th>
-                <th>Estado Comercial / Traspaso `Ondac`</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="lic in PIPELINE_LICITACIONES_OFICINA_TECNICA" :key="lic.codigo_lic">
-                <td><code>{{ lic.codigo_lic }}</code></td>
-                <td><strong>{{ lic.proyecto_licitacion }}</strong><br><small class="muted">{{ lic.mandante }}</small></td>
-                <td class="text-right"><strong>UF {{ num(lic.monto_oferta_uf) }}</strong></td>
-                <td class="text-right">UF {{ num(lic.costo_directo_78_uf) }}</td>
-                <td class="text-right">UF {{ num(lic.gg_9_uf, 1) }}</td>
-                <td class="text-right" style="color:#166534;font-weight:700">UF {{ num(lic.utilidad_13_uf, 1) }}</td>
-                <td>
-                  <span
-                    class="badge"
-                    :style="lic.etapa_funnel.includes('✓') ? 'background:#dcfce7;color:#166534;font-weight:700' : 'background:#e0f2fe;color:#0369a1;font-weight:700'"
+          <ul class="flex flex-wrap gap-1.5" aria-label="Leyenda: filtra por tipo de obra" data-testid="ventas-leyenda-rubro">
+            <li v-for="[key, name] in rubroList" :key="key">
+              <button
+                type="button"
+                :aria-pressed="rubros.includes(key)"
+                :class="cn(
+                  'inline-flex h-7 items-center gap-1.5 rounded-sm px-2 text-xs transition-[color,opacity,background-color] duration-100 hover:bg-muted',
+                  rubros.length && !rubros.includes(key) ? 'text-muted-fg opacity-60' : 'text-fg',
+                )"
+                @click="toggleRubro(key)"
+              >
+                <span class="size-2.5 rounded-xs" :style="{ backgroundColor: `var(--rubro-${key})` }" aria-hidden="true" />
+                {{ name }}
+              </button>
+            </li>
+          </ul>
+          <div :class="cn('grid gap-4', mirrorOn ? 'grid-cols-2' : 'lg:grid-cols-12')">
+            <ChartCard
+              v-for="cur in currencies"
+              :key="cur"
+              :class="mirrorOn ? '' : 'lg:col-span-8'"
+              :title="`Ventas por tipo de obra ${unitLabel(cur)}`"
+              :unit="rubroStacked ? 'apiladas' : 'agrupadas'"
+              domain="finanzas"
+              :empty="!sectorYears.length"
+            >
+              <SalesChart :build="rubroBuilds[cur]" :height="300" :narrow-height="280" :label="rubroLabel(cur)" data-testid="ventas-chart-rubro" @select="onRubroSelect" />
+            </ChartCard>
+            <ChartCard :class="mirrorOn ? 'col-span-2' : 'lg:col-span-4'" :title="`Participación ${dataYear}`" :unit="unitLabel(mainCur)" domain="finanzas" :empty="!share.length" :empty-text="`Sin ventas registradas en ${dataYear}.`">
+              <ul class="flex flex-col" data-testid="ventas-participacion">
+                <li v-for="s in share" :key="s.key">
+                  <button
+                    type="button"
+                    :aria-pressed="rubros.includes(s.key)"
+                    :class="cn(
+                      'grid w-full grid-cols-[minmax(6rem,8rem)_1fr_auto] items-center gap-3 border-b border-border py-2 text-left text-sm transition-opacity duration-100 last:border-b-0 hover:bg-muted/60',
+                      rubros.length && !rubros.includes(s.key) && 'opacity-50',
+                    )"
+                    @click="toggleRubro(s.key)"
                   >
-                    {{ lic.etapa_funnel }}
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                    <span class="flex items-center gap-2 truncate text-fg">
+                      <span class="size-2.5 shrink-0 rounded-xs" :style="{ backgroundColor: `var(--rubro-${s.key})` }" aria-hidden="true" />
+                      {{ s.name }}
+                    </span>
+                    <span class="h-2 rounded-xs bg-muted" aria-hidden="true">
+                      <span class="share-bar block h-full rounded-xs" :style="{ width: `${(s.pct / shareMax) * 100}%`, backgroundColor: `var(--rubro-${s.key})` }" />
+                    </span>
+                    <span class="flex flex-col items-end leading-tight tabular-nums">
+                      <span class="font-medium text-fg">{{ percent(s.pct, 1) }}</span>
+                      <span class="text-xs text-muted-fg">{{ money(s.value, mainCur) }}</span>
+                    </span>
+                  </button>
+                </li>
+              </ul>
+            </ChartCard>
+          </div>
+        </section>
+
+        <div v-if="quarterChart || backlogChart" class="dom-finanzas grid gap-4 lg:grid-cols-12">
+          <ChartCard v-if="quarterChart" class="lg:col-span-6" :title="`Por trimestre ${dataYear}`" :unit="unitLabel(mainCur)" domain="finanzas" :description="`Cada trimestre frente al mismo de ${dataYear - 1}, en gris.`">
+            <DataChart type="bars" :data="quarterChart" :height="240" domain="finanzas" chart-id="ventas-trimestres" :label="quarterLabel" />
+          </ChartCard>
+          <ChartCard v-if="backlogChart" class="lg:col-span-6" title="Contrato por obra" unit="UF" domain="finanzas" :description="`Cursado en estados de pago con el color de cada obra; en gris, el saldo por facturar. ${notaLibro}`">
+            <DataChart type="bars" :data="backlogChart" :height="240" :narrow-height="Math.max(200, backlogChart.labels.length * 56 + 48)" domain="finanzas" label="Contrato cursado y saldo por facturar por obra" />
+          </ChartCard>
         </div>
-      </PageCard>
-    </template>
+
+        <div class="grid gap-8 xl:grid-cols-2">
+          <section aria-labelledby="ventas-clientes" class="flex min-w-0 flex-col gap-3">
+            <DataTable
+              :columns="clientColumns"
+              :data="ov.clients || []"
+              :row-key="r => r.rut + r.name"
+              :searchable="false"
+              :column-toggle="false"
+              :export-filename="`clientes_${dataYear}`"
+              caption="Principales clientes"
+              :empty-title="`Sin ventas registradas en ${dataYear}`"
+            >
+              <template #title>
+                <h2 id="ventas-clientes" class="text-base font-semibold text-fg">Principales clientes {{ dataYear }}</h2>
+                <p class="text-sm text-muted-foreground">Agrupados por RUT: las variantes de razón social cuentan como un cliente.</p>
+              </template>
+            </DataTable>
+            <p v-if="ov.more_clients" class="text-xs text-muted-foreground">Y {{ ov.more_clients }} clientes más en el libro de ventas.</p>
+          </section>
+          <section aria-labelledby="ventas-obras" class="flex min-w-0 flex-col gap-3">
+            <DataTable
+              :columns="workColumns"
+              :data="ov.works || []"
+              :row-key="r => r.name + r.client"
+              :searchable="false"
+              :column-toggle="false"
+              :export-filename="`obras_facturadas_${dataYear}`"
+              caption="Obras facturadas"
+              :empty-title="`Sin obras facturadas en ${dataYear}`"
+            >
+              <template #title>
+                <h2 id="ventas-obras" class="text-base font-semibold text-fg">Obras facturadas {{ dataYear }}</h2>
+              </template>
+            </DataTable>
+            <p v-if="ov.more_works" class="text-xs text-muted-foreground">Y {{ ov.more_works }} obras más en el libro de ventas.</p>
+          </section>
+        </div>
+
+        <section v-if="backlog?.obras?.length" aria-labelledby="ventas-backlog" class="flex flex-col gap-3">
+          <DataTable
+            :columns="backlogColumns"
+            :data="backlog.obras"
+            row-key="obra_id"
+            :footer="backlogFooter"
+            footer-label="Total"
+            :searchable="false"
+            export-filename="saldo_por_facturar"
+            caption="Saldo por facturar por obra"
+          >
+            <template #title>
+              <h2 id="ventas-backlog" class="text-base font-semibold text-fg">Saldo por facturar por obra</h2>
+              <p class="text-sm text-muted-foreground">Contrato vigente (base más adicionales aprobados) frente a lo cursado en estados de pago. {{ notaLibro }}</p>
+            </template>
+          </DataTable>
+        </section>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.share-bar {
+  transition: width 220ms cubic-bezier(.2, 0, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .share-bar {
+    transition: none;
+  }
+}
+@media print {
+  .sales-dashboard :deep(.chart-card) {
+    break-inside: avoid;
+  }
+}
+</style>

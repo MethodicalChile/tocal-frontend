@@ -1,234 +1,143 @@
 <script setup>
-import { ref, computed, watch, onBeforeUnmount } from 'vue';
-import { useRoute } from 'vue-router';
-import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
+// Fotografías por semana de obra, con lightbox y subida.
+// Endpoints: GET /fotos, POST /fotos/subir, GET/PUT/DELETE /registros/fotos/:id.
+import TocalLoader from '@/components/brand/TocalLoader.vue';
+import { vEntrada } from '@/lib/motionCore';
+import ErrorState from '@/components/app/ErrorState.vue';
+import { computed, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { toast } from 'vue-sonner';
+import { Camera, Pin } from '@lucide/vue';
 import { api } from '../lib/api';
-import { notice } from '../lib/state';
-import { date } from '../lib/format';
-import StatTile from '../components/StatTile.vue';
+import { daysFrom } from '../lib/format';
+import { state } from '../lib/state';
+import PhotoThumb from '@/components/app/PhotoThumb.vue';
+import PageHeader from '@/components/app/PageHeader.vue';
+import EmptyState from '@/components/app/EmptyState.vue';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import EditorForm from '../components/EditorForm.vue';
-import PageCard from '../components/PageCard.vue';
+import PhotoLightbox from './photos/PhotoLightbox.vue';
+import PhotoDropzone from './photos/PhotoDropzone.vue';
 
 const route = useRoute();
+const router = useRouter();
 const data = ref(null);
+// Partidas del avance para etiquetar las fotos por partida.
+const partidas = ref([]);
 const error = ref('');
 const saving = ref(false);
-const upload = ref({ etiqueta: 'avance', sector: '', fecha: '' });
-const files = ref([]);
-const previews = ref([]);
-const selected = ref(null);
-const lightboxIndex = ref(-1);
 const filter = ref('');
-const frontFilter = ref('todos');
-const flaggingPhotoId = ref(null);
-
-const FRENTES_CONSTRUCTIVOS_TOCAL = [
-  { key: 'todos', label: 'Todos los Frentes', match: () => true },
-  {
-    key: 'general',
-    label: '1. Vista General de Obra',
-    sectorPreset: '1. Vista General de Obra',
-    match: p => /general|panor|vista/i.test(`${p.sector || ''} ${p.caption || ''}`),
-  },
-  {
-    key: 'estanques_piping',
-    label: '2. Estanques y Piping Subterráneo',
-    sectorPreset: '2. Estanques y Piping Subterráneo',
-    match: p => /estanque|piping|surtidor|combustible|tierra|fosa/i.test(`${p.sector || ''} ${p.caption || ''}`),
-  },
-  {
-    key: 'estructura_canopy',
-    label: '3. Estructura Metálica y Marquesina/Canopy',
-    sectorPreset: '3. Estructura Metálica y Marquesina/Canopy',
-    match: p => /estructura|marquesina|canopy|metalic|cubierta|pilar/i.test(`${p.sector || ''} ${p.caption || ''}`),
-  },
-  {
-    key: 'edificio_tienda',
-    label: '4. Edificio Tienda y Fundaciones',
-    sectorPreset: '4. Edificio de Tienda y Fundaciones',
-    match: p => /edificio|tienda|fundacion|radier|losa|muro|tabique|baño/i.test(`${p.sector || ''} ${p.caption || ''}`),
-  },
-  {
-    key: 'accesos_all',
-    label: '5. Accesos Viales y Cámaras ALL',
-    sectorPreset: '5. Accesos Viales, Pavimentos y Aguas Lluvias',
-    match: p => /acceso|vial|pavimento|camara|lluvia|all|calzada|vereda/i.test(`${p.sector || ''} ${p.caption || ''}`),
-  },
-  {
-    key: 'faenas_pdr',
-    label: '6. Instalación de Faenas y Seguridad',
-    sectorPreset: '6. Instalación de Faenas y Seguridad PDR',
-    match: p => p.etiqueta === 'pdr' || /faena|seguridad|bodega|cierre|señaletica|epp/i.test(`${p.sector || ''} ${p.caption || ''}`),
-  },
-  {
-    key: 'problemas_talud',
-    label: '7. Posibles Problemas / Taludes',
-    sectorPreset: '7. Posibles Problemas / Taludes y Hallazgos',
-    match: p => p.etiqueta === 'problema' || /problema|talud|hallazgo|interferencia|napa|roca/i.test(`${p.sector || ''} ${p.caption || ''}`),
-  },
-];
+const lightboxIndex = ref(-1);
+const selected = ref(null);
+const editOpen = ref(false);
+const confirmDelete = ref(false);
+watch(editOpen, () => { confirmDelete.value = false; });
+const flagTarget = ref(null);
+const flagNote = ref('');
+const flagError = ref('');
 
 const base = computed(() => `/obras/${route.params.obraId}`);
-const rawPhotosList = computed(() => data.value?.photos || []);
-const photosList = computed(() => {
-  const activeFront = FRENTES_CONSTRUCTIVOS_TOCAL.find(f => f.key === frontFilter.value);
-  if (!activeFront || activeFront.key === 'todos') return rawPhotosList.value;
-  return rawPhotosList.value.filter(activeFront.match);
+const editable = computed(() => Boolean(data.value?.editable));
+const choices = computed(() => data.value?.choices || []);
+const photos = computed(() => data.value?.photos || []);
+const flagged = computed(() => new Set((data.value?.alertas_lunes || []).filter(a => !a.resuelta && a.foto_id).map(a => String(a.foto_id))));
+
+// Semana de obra: termina en su fecha de corte y abarca los 7 días previos. Fuera de las semanas conocidas, se calcula desde el inicio del contrato.
+const obra = computed(() => state.obras.find(o => String(o.id) === String(route.params.obraId)) || null);
+const inicio = computed(() => obra.value?.inicio_contrato || null);
+const weeks = ref([]);
+const iso = d => String(d || '').slice(0, 10);
+function obraWeek(fecha) {
+  if (!fecha) return null;
+  const f = iso(fecha);
+  const sorted = [...weeks.value].filter(w => w.fecha_fin && w.numero != null).sort((a, b) => iso(a.fecha_fin).localeCompare(iso(b.fecha_fin)));
+  for (const w of sorted) {
+    const fin = iso(w.fecha_fin);
+    if (f <= fin && -daysFrom(f, new Date(`${fin}T12:00:00`)) < 7) return Number(w.numero);
+  }
+  if (!inicio.value) return null;
+  const dias = -daysFrom(inicio.value, new Date(`${f}T12:00:00`));
+  return dias >= 0 ? Math.floor(dias / 7) + 1 : null;
+}
+const currentWeek = computed(() => obraWeek(new Date().toISOString().slice(0, 10)));
+
+// Grupos por semana de obra, de la más reciente a la más antigua.
+const groups = computed(() => {
+  const map = new Map();
+  photos.value.forEach((photo, index) => {
+    const w = obraWeek(photo.fecha);
+    const key = w ?? -1;
+    if (!map.has(key)) map.set(key, { key, label: w ? `Semana ${w}` : 'Sin semana', items: [] });
+    map.get(key).items.push({ photo, index });
+  });
+  // La semana en curso aparece aunque no tenga fotos, con su estado vacío.
+  if (!filter.value && currentWeek.value && !map.has(currentWeek.value) && photos.value.length) {
+    map.set(currentWeek.value, { key: currentWeek.value, label: `Semana ${currentWeek.value}`, items: [] });
+  }
+  return [...map.values()].sort((a, b) => b.key - a.key);
 });
-const frontCounts = computed(() => {
-  const counts = {};
-  for (const f of FRENTES_CONSTRUCTIVOS_TOCAL) {
-    counts[f.key] = f.key === 'todos' ? rawPhotosList.value.length : rawPhotosList.value.filter(f.match).length;
-  }
-  return counts;
-});
-const flaggedPhotoIds = computed(() => {
-  const set = new Set();
-  for (const a of data.value?.alertas_lunes || []) {
-    if (!a.resuelta && a.foto_id) set.add(String(a.foto_id));
-  }
-  return set;
+
+// Conteo por semana; la semana en curso sin fotos va en ámbar.
+const perWeek = computed(() => {
+  const list = groups.value.filter(g => g.key > 0).slice(0, 12).reverse();
+  return {
+    labels: list.map(g => `S${g.key}`),
+    unit: 'fotos',
+    series: [{ name: 'Fotos', values: list.map(g => g.items.length), colors: list.map(g => (g.items.length ? null : 'var(--warn)')) }],
+    count: list.length,
+  };
 });
 
-async function flagPhotoForMondayReview(photo) {
-  const defaultNote = photo.caption
-    ? `Revisar en terreno: ${photo.caption}`
-    : `Verificar frente ${photo.sector || photo.etiqueta} en reunión de lunes`;
-  const observacion = window.prompt(
-    '📌 Marcar fotografía para revisión de Gerencia / Terreno (Reunión de Lunes):\nIngresa la observación o tarea para el Administrador de Obra:',
-    defaultNote
-  );
-  if (!observacion || !observacion.trim()) return;
-  flaggingPhotoId.value = photo.id;
-  error.value = '';
-  try {
-    await api.post(`/obras/${route.params.obraId}/resumen`, {
-      action: 'marcar_alerta_foto',
-      foto_id: photo.id,
-      sector: photo.sector || photo.etiqueta || 'Terreno',
-      observacion: observacion.trim(),
-      storage_path: photo.storage_path || '',
-    });
-    notice('📌 Fotografía marcada en la Bitácora de Reunión de Lunes y Compromisos de Terreno.');
-    await load();
-  } catch (e) {
-    error.value = e.message;
-  } finally {
-    flaggingPhotoId.value = null;
-  }
-}
-const lightboxPhoto = computed(() =>
-  lightboxIndex.value >= 0 && lightboxIndex.value < photosList.value.length
-    ? photosList.value[lightboxIndex.value]
-    : null
-);
-
-function openLightbox(idx) {
-  lightboxIndex.value = idx;
-}
-
-function printPhotosFrontDossier() {
-  if (!photosList.value.length) return;
-  const activeFront = FRENTES_CONSTRUCTIVOS_TOCAL.find(f => f.key === frontFilter.value);
-  const frontTitle = activeFront ? activeFront.label : 'Todos los Frentes';
-  const win = window.open('', '_blank', 'width=980,height=880');
-  if (!win) return;
-  const cardsHtml = photosList.value.slice(0, 24).map(p => `<div class="card">
-    <img src="${api.file(p.storage_path)}" alt="${p.caption || 'Foto'}" />
-    <div class="meta">
-      <strong>${p.sector || p.etiqueta}</strong> · ${p.fecha || ''}${flaggedPhotoIds.value.has(String(p.id)) ? ' · <span style="color:#dc2626">[📌 ALERTA LUNES]</span>' : ''}
-      <div>${p.caption || 'Registro visual de avance en terreno'}</div>
-    </div>
-  </div>`).join('');
-  win.document.write(`<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><title>Dossier Fotográfico de Obra — ${frontTitle}</title>
-<style>
-  body { font-family: Arial, sans-serif; color: #0f172a; margin: 24px; font-size: 11.5px; }
-  h1 { font-size: 16px; margin: 0 0 4px; text-transform: uppercase; }
-  .sub { color: #475569; font-size: 11px; margin-bottom: 14px; border-bottom: 2px solid #ea580c; padding-bottom: 8px; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .card { border: 1px solid #94a3b8; border-radius: 6px; overflow: hidden; break-inside: avoid; }
-  .card img { width: 100%; height: 210px; object-fit: cover; display: block; border-bottom: 1px solid #cbd5e1; }
-  .meta { padding: 8px 10px; }
-\x3c/style>\x3c/head><body>
-  <h1>CONSTRUCTORA TOCAL LTDA. · DOSSIER FOTOGRÁFICO POR FRENTE CONSTRUCTIVO</h1>
-  <div class="sub">Obra: ${route.params.obraId} · Frente Seleccionado: <strong>${frontTitle}</strong> (${photosList.value.length} fotografías) · Fecha Emisión: ${new Date().toLocaleDateString('es-CL')}</div>
-  <div class="grid">${cardsHtml}</div>
-</body></html>`);
-  win.document.close();
-  win.focus();
-  win.print();
-}
-
-function exportPhotosInventoryCsv() {
-  if (!photosList.value.length) return;
-  const lines = ['ID_Foto;Fecha;Sector_Frente_Constructivo;Etiqueta;Descripcion_Hallazgo;Marcada_Alerta_Lunes;Archivo'];
-  for (const p of photosList.value) {
-    lines.push([
-      p.id || '',
-      p.fecha || '',
-      String(p.sector || '').replace(/;/g, ','),
-      p.etiqueta || '',
-      String(p.caption || '').replace(/;/g, ','),
-      flaggedPhotoIds.value.has(String(p.id)) ? 'SI (REVISAR TERRENO)' : 'NO',
-      p.storage_path || '',
-    ].join(';'));
-  }
-  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `inventario_fotografico_frentes_${route.params.obraId}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-function prevPhoto() {
-  if (!photosList.value.length) return;
-  lightboxIndex.value = (lightboxIndex.value - 1 + photosList.value.length) % photosList.value.length;
-}
-
-function nextPhoto() {
-  if (!photosList.value.length) return;
-  lightboxIndex.value = (lightboxIndex.value + 1) % photosList.value.length;
-}
-
-function clearPreviews() {
-  previews.value.forEach(u => URL.revokeObjectURL(u));
-  previews.value = [];
-}
-
-function onSelectFiles(e) {
-  clearPreviews();
-  files.value = Array.from(e.target?.files || []);
-  previews.value = files.value.slice(0, 12).map(f => URL.createObjectURL(f));
-}
+const perWeekMax = computed(() => Math.max(1, ...perWeek.value.series[0].values));
 
 async function load() {
   error.value = '';
   try {
-    data.value = await api.get(base.value + '/fotos' + (filter.value ? '?etiqueta=' + filter.value : ''));
+    const [fotos, informes] = await Promise.all([
+      api.get(`${base.value}/fotos${filter.value ? `?etiqueta=${filter.value}` : ''}`),
+      api.get(`${base.value}/informes`).catch(() => null),
+    ]);
+    data.value = fotos;
+    weeks.value = informes?.weeks || [];
   } catch (e) {
-    error.value = e.message;
+    error.value = e.message || 'No fue posible cargar las fotografías.';
   }
 }
 
 watch(() => [route.params.obraId, filter.value], load, { immediate: true });
 
-async function send() {
+async function loadPartidas() {
+  const av = await api.get(`${base.value}/avance`).catch(() => null);
+  partidas.value = (av?.activities || []).filter(a => !a.group && a.obj).map(a => [a.obj.item, a.obj.descripcion].filter(Boolean).join(' '));
+}
+watch(() => route.params.obraId, loadPartidas, { immediate: true });
+
+// ⌘K "Subir fotografías": lleva a la zona de subida y abre el selector de archivos.
+watch(data, d => {
+  if (!d || !route.query.subir) return;
+  router.replace({ query: {} });
+  requestAnimationFrame(() => {
+    document.getElementById('subir-title')?.scrollIntoView({ block: 'center' });
+    document.getElementById('fotos-sector')?.focus();
+  });
+});
+
+async function upload({ meta, files, done }) {
   saving.value = true;
-  error.value = '';
   try {
     const form = new FormData();
-    Object.entries(upload.value).forEach(([k, v]) => form.append(k, v || ''));
-    for (const file of files.value) form.append('fotos', file);
-    const res = await api.post(base.value + '/fotos/subir', form);
-    notice(`${res.created} fotografías subidas`);
-    files.value = [];
-    clearPreviews();
+    Object.entries(meta).forEach(([k, v]) => form.append(k, v || ''));
+    for (const file of files) form.append('fotos', file);
+    const res = await api.post(`${base.value}/fotos/subir`, form);
+    toast.success(`${res?.created ?? files.length} fotografías subidas`);
+    done();
     await load();
   } catch (e) {
-    error.value = e.message;
+    toast.error(e.message || 'No fue posible subir las fotografías.');
   } finally {
     saving.value = false;
   }
@@ -236,278 +145,226 @@ async function send() {
 
 async function edit(photo) {
   try {
-    selected.value = await api.get(base.value + '/registros/fotos/' + photo.id);
+    selected.value = await api.get(`${base.value}/registros/fotos/${photo.id}`);
+    lightboxIndex.value = -1;
+    editOpen.value = true;
   } catch (e) {
-    error.value = e.message;
+    toast.error(e.message || 'No fue posible abrir la fotografía.');
   }
 }
 
 async function save(values) {
   saving.value = true;
   try {
-    await api.put(base.value + '/registros/fotos/' + selected.value.record.id, values);
-    selected.value = null;
-    notice('Fotografía actualizada');
+    await api.put(`${base.value}/registros/fotos/${selected.value.record.id}`, values);
+    editOpen.value = false;
+    toast.success('Fotografía actualizada');
     await load();
   } catch (e) {
-    error.value = e.message;
+    toast.error(e.message || 'No fue posible guardar la fotografía.');
+    if (e.details?.form) selected.value = { ...selected.value, schema: e.details.form };
   } finally {
     saving.value = false;
   }
 }
 
 async function remove() {
-  if (!confirm('¿Eliminar esta fotografía del registro?')) return;
+  saving.value = true;
   try {
-    await api.del(base.value + '/registros/fotos/' + selected.value.record.id);
-    selected.value = null;
-    notice('Fotografía eliminada');
+    await api.del(`${base.value}/registros/fotos/${selected.value.record.id}`);
+    editOpen.value = false;
+    toast.success('Fotografía eliminada');
     await load();
   } catch (e) {
-    error.value = e.message;
+    toast.error(e.message || 'No fue posible eliminar la fotografía.');
+  } finally {
+    saving.value = false;
   }
 }
 
-onBeforeUnmount(clearPreviews);
+function askFlag(photo) {
+  flagTarget.value = photo;
+  flagNote.value = photo.caption ? `Revisar en terreno: ${photo.caption}` : '';
+  flagError.value = '';
+}
+
+async function confirmFlag() {
+  if (!flagNote.value.trim()) {
+    flagError.value = 'Escribe qué hay que revisar.';
+    return;
+  }
+  const photo = flagTarget.value;
+  saving.value = true;
+  try {
+    await api.post(`/obras/${route.params.obraId}/resumen`, {
+      action: 'marcar_alerta_foto',
+      foto_id: photo.id,
+      sector: photo.sector || photo.etiqueta || 'Terreno',
+      observacion: flagNote.value.trim(),
+      storage_path: photo.storage_path || '',
+    });
+    flagTarget.value = null;
+    toast.success('Foto marcada para la reunión del lunes');
+    await load();
+  } catch (e) {
+    toast.error(e.message || 'No fue posible marcar la fotografía.');
+  } finally {
+    saving.value = false;
+  }
+}
 </script>
 
 <template>
-  <div class="stack">
-    <div class="page-heading page-heading--module">
-      <div class="page-heading__titles">
-        <h2 class="page-title display">Fotografías</h2>
-        <p class="page-description">Registro visual de obras para informes semanales</p>
-      </div>
-      <div v-if="photosList.length" class="page-actions">
-        <button type="button" class="btn btn-ghost btn-sm" @click="printPhotosFrontDossier">
-          🖨️ Imprimir Dossier del Frente Activo ({{ photosList.length }})
-        </button>
-        <button type="button" class="btn btn-ghost btn-sm" @click="exportPhotosInventoryCsv">
-          📥 Exportar Inventario Fotográfico (CSV)
-        </button>
-      </div>
-    </div>
-
-    <p v-if="error" role="alert" class="notice bad">{{ error }}</p>
-
-    <!-- TARJETAS DE INDICADORES DE FOTOGRAFÍAS -->
-    <div v-if="data?.tiles?.length" class="stat-grid cols-5">
-      <StatTile
-        v-for="(t, idx) in data.tiles"
-        :key="idx"
-        :label="t.label"
-        :value="t.value"
-        :hint="t.hint"
-        :tone="t.tone"
-        :focal="t.focal"
-      />
-    </div>
-
-    <!-- CAJÓN DESPLEGABLE DE CARGA -->
-    <details v-if="data?.editable" class="create-drawer">
-      <summary class="create-drawer__trigger">
-        Cargar fotografías de obra (JPG, PNG, HEIC — hasta 30 por carga)
-      </summary>
-      <form class="stack-sm" @submit.prevent="send">
-        <div class="form-grid">
-          <div class="field">
-            <label>Imágenes</label>
-            <input type="file" accept="image/*,.heic,.heif" multiple required @change="onSelectFiles" />
-          </div>
-          <div class="field">
-            <label>Etiqueta</label>
-            <select v-model="upload.etiqueta">
-              <option v-for="[key, label] in data.choices" :key="key" :value="key">{{ label }}</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Sector / Frente Constructivo</label>
-            <input v-model="upload.sector" list="tocal-frentes-obra-list" maxlength="80" placeholder="Ej: 2. Estanques y Piping Subterráneo" />
-            <datalist id="tocal-frentes-obra-list">
-              <option v-for="fr in FRENTES_CONSTRUCTIVOS_TOCAL.slice(1)" :key="fr.key" :value="fr.sectorPreset" />
-            </datalist>
-          </div>
-          <div class="field">
-            <label>Fecha (opcional)</label>
-            <input v-model="upload.fecha" type="date" />
-          </div>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-          <small class="muted" style="font-size:0.75rem">Frentes estándar Informes TOCAL:</small>
+  <div class="flex flex-col gap-8">
+    <PageHeader title="Fotografías" domain="avance" :icon="Camera" :meta="data ? `${photos.length} fotos${filter ? ' con esta etiqueta' : ''}` : ''">
+      <template v-if="choices.length" #tabs>
+        <nav aria-label="Filtrar por etiqueta" class="flex flex-wrap gap-4">
           <button
-            v-for="fr in FRENTES_CONSTRUCTIVOS_TOCAL.slice(1)"
-            :key="fr.key"
+            v-for="[value, label] in [['', 'Todas'], ...choices]"
+            :key="value || 'todas'"
             type="button"
-            class="btn btn-ghost btn-sm"
-            style="font-size:0.72rem;padding:2px 8px"
-            @click="upload.sector = fr.sectorPreset"
+            :aria-pressed="filter === value"
+            class="-mb-px border-b-2 px-0.5 pb-2 text-sm transition-colors duration-100"
+            :class="filter === value ? 'border-primary font-medium text-fg' : 'border-transparent text-muted-fg hover:text-fg'"
+            @click="filter = value"
           >
-            {{ fr.label }}
+            {{ label }}
           </button>
-        </div>
-        <div v-if="previews.length" style="display:flex;gap:8px;flex-wrap:wrap;padding:6px 0">
-          <img
-            v-for="(src, idx) in previews"
-            :key="idx"
-            :src="src"
-            alt="Previsualización"
-            style="width:72px;height:54px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1"
-          />
-        </div>
-        <div class="form-actions">
-          <button :disabled="saving || !files.length" class="btn btn-primary">
-            {{ saving ? 'Subiendo…' : `Subir ${files.length} fotografía(s)` }}
-          </button>
-        </div>
-      </form>
-    </details>
+        </nav>
+      </template>
+    </PageHeader>
 
-    <!-- FILTROS POR ETIQUETA Y POR FRENTE CONSTRUCTIVO TOCAL -->
-    <div class="stack-sm">
-      <div class="pills record-filters">
-        <button class="pill" :aria-current="filter === '' ? 'page' : undefined" @click="filter = ''">
-          Todas las etiquetas
-        </button>
-        <button
-          v-for="[key, label] in data?.choices || []"
-          :key="key"
-          class="pill"
-          :aria-current="filter === key ? 'page' : undefined"
-          @click="filter = key"
-        >
-          {{ label }}
-        </button>
-      </div>
+    <ErrorState v-if="error && data" :message="error" @retry="load" />
+    <TocalLoader v-else-if="!data" variante="pantalla" texto="Cargando fotografías" texto-error="No se pudieron cargar las fotografías" :error="error" volver @reintentar="load" />
 
-      <div class="card" style="padding:12px 16px;background:#f8fafc;border:1px solid #e2e8f0">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-          <strong style="font-size:0.8rem;color:#0f172a">
-            🏗️ Frentes Constructivos de Informe Semanal (EDS COPEC / Aramco / Strip Center)
-          </strong>
-          <small class="muted" style="font-size:0.74rem">
-            Estructura estándar de capítulos fotográficos TOCAL + Marcación rápida para Reunión de Lunes
-          </small>
-        </div>
-        <div class="pills" style="gap:6px">
-          <button
-            v-for="fr in FRENTES_CONSTRUCTIVOS_TOCAL"
-            :key="fr.key"
-            type="button"
-            class="pill"
-            :aria-current="frontFilter === fr.key ? 'page' : undefined"
-            style="font-size:0.75rem;padding:4px 10px"
-            @click="frontFilter = fr.key"
-          >
-            {{ fr.label }} ({{ frontCounts[fr.key] || 0 }})
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <PageCard v-if="selected" title="Editar fotografía">
-      <EditorForm
-        :schema="selected.schema"
-        :disabled="!selected.editable"
-        :saving="saving"
-        allow-delete
-        @submit="save"
-        @delete="remove"
-      />
-      <button class="btn btn-ghost" style="margin-top:8px" @click="selected = null">Cerrar</button>
-    </PageCard>
-
-    <!-- GALERÍA FOTOGRÁFICA -->
-    <div
-      class="photo-grid"
-      style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px"
-    >
-      <article
-        v-for="(photo, idx) in photosList"
-        :key="photo.id"
-        class="card"
-        style="overflow:hidden"
-      >
-        <div style="position:relative">
-          <img
-            :src="api.file(photo.storage_path)"
-            :alt="photo.caption || 'Fotografía de obra'"
-            style="width:100%;aspect-ratio:4/3;object-fit:cover;cursor:zoom-in"
-            loading="lazy"
-            @click="openLightbox(idx)"
-          />
-          <span
-            class="badge"
-            style="position:absolute;top:10px;left:10px;background:rgba(15,23,42,0.78);color:#fff;border:none"
-          >
-            {{ photo.etiqueta }}
-          </span>
-          <span
-            v-if="flaggedPhotoIds.has(String(photo.id))"
-            class="badge"
-            style="position:absolute;top:10px;right:10px;background:#dc2626;color:#fff;border:none;font-weight:700"
-          >
-            📌 Alerta Lunes
-          </span>
-        </div>
-        <div style="padding:14px 16px">
-          <h3 class="card__title" style="font-size:0.92rem;margin:0 0 4px">{{ photo.sector || photo.etiqueta }}</h3>
-          <p class="muted" style="font-size:0.76rem;margin:0 0 6px">{{ date(photo.fecha) }}</p>
-          <p style="font-size:0.82rem;margin:0 0 10px;color:#334155">{{ photo.caption || 'Sin descripción' }}</p>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button class="btn btn-ghost btn-sm" type="button" @click="openLightbox(idx)">Ampliar</button>
-            <button v-if="data?.editable" class="btn btn-sm" type="button" @click="edit(photo)">Editar</button>
-            <button
-              type="button"
-              class="btn btn-ghost btn-sm"
-              style="color:#b45309;border-color:#fde68a;background:#fffbeb"
-              :disabled="flaggingPhotoId === photo.id"
-              @click="flagPhotoForMondayReview(photo)"
-            >
-              📌 {{ flaggedPhotoIds.has(String(photo.id)) ? 'Nueva Alerta Lunes' : 'Alerta Lunes' }}
-            </button>
+    <div v-if="data" v-entrada class="contents">
+        <!-- Tira compacta de 60 px junto al título: una columna por semana (ámbar si quedó sin fotos). -->
+        <figure v-if="perWeek.count > 1" class="dom-avance flex flex-wrap items-end justify-between gap-x-6 gap-y-3 rounded-lg border border-border bg-card px-4 py-3">
+          <figcaption class="flex min-w-0 flex-col gap-0.5">
+            <span class="flex items-center gap-2">
+              <span class="text-sm font-semibold text-fg">Fotos por semana</span>
+            </span>
+            <span class="text-xs text-muted-fg">{{ filter ? 'Solo las fotos con la etiqueta elegida.' : 'El informe semanal necesita fotos de cada semana de obra.' }}</span>
+          </figcaption>
+          <div class="flex h-[60px] items-end gap-2" role="img" :aria-label="`Fotografías por semana de obra: ${perWeek.labels.map((l, i) => `${l}, ${perWeek.series[0].values[i]}`).join('; ')}`">
+            <div v-for="(l, i) in perWeek.labels" :key="l" class="flex h-full w-8 flex-col items-center justify-end gap-0.5">
+              <span class="text-xs leading-none tabular-nums text-fg">{{ perWeek.series[0].values[i] }}</span>
+              <span
+                class="w-full rounded-t-xs"
+                :class="perWeek.series[0].values[i] ? 'bg-dom' : 'bg-[var(--warn)]'"
+                :style="{ height: `${Math.max(2, (perWeek.series[0].values[i] / perWeekMax) * 30)}px` }"
+              />
+              <span class="text-xs leading-none tabular-nums text-muted-fg">{{ l }}</span>
+            </div>
           </div>
+        </figure>
+        <div v-if="groups.length" class="flex flex-col gap-6">
+          <section v-for="g in groups" :key="g.key" :aria-label="`${g.label} · ${g.items.length} fotos`" class="flex flex-col gap-2">
+            <h2 class="text-sm font-semibold text-fg">
+              {{ g.label }} <span class="font-normal text-muted-fg">· {{ g.items.length ? `${g.items.length} ${g.items.length === 1 ? 'foto' : 'fotos'}` : 'sin fotos esta semana' }}</span>
+            </h2>
+            <p v-if="!g.items.length" class="rounded-md border border-dashed border-border px-3 py-4 text-sm text-muted-fg">Sin fotos esta semana.</p>
+            <ul v-else class="grid grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-2 sm:grid-cols-[repeat(auto-fill,minmax(160px,1fr))]">
+              <li v-for="{ photo, index } in g.items" :key="photo.id">
+                <button
+                  type="button"
+                  class="group relative block aspect-[4/3] w-full overflow-hidden rounded-sm bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  data-testid="photo-thumb"
+                  @click="lightboxIndex = index"
+                >
+                  <!-- El nombre del botón sale del alt de la miniatura (también si el archivo falta). -->
+                  <PhotoThumb
+                    :src="api.file(photo.storage_path)"
+                    :alt="`Abrir: ${photo.caption || photo.sector || 'fotografía'}`"
+                    class="size-full rounded-sm transition-opacity duration-100 group-hover:opacity-90"
+                  />
+                  <span
+                    v-if="flagged.has(String(photo.id))"
+                    class="absolute top-1 right-1 inline-flex size-5 items-center justify-center rounded-xs bg-surface text-warn"
+                    title="Marcada para revisión"
+                  >
+                    <Pin :size="12" aria-hidden="true" />
+                    <span class="sr-only">Marcada para revisión</span>
+                  </span>
+                </button>
+                <p class="mt-1 truncate text-xs text-muted-fg" :title="photo.caption || ''">{{ photo.caption || photo.sector || 'Sin descripción' }}</p>
+              </li>
+            </ul>
+          </section>
         </div>
-      </article>
-    </div>
-
-    <p v-if="data && !photosList.length" class="notice">Aún no hay fotografías en esta categoría.</p>
-
-    <!-- LIGHTBOX CON NAVEGACIÓN ANTERIOR / SIGUIENTE -->
-    <div
-      v-if="lightboxPhoto"
-      class="command-backdrop"
-      style="display:flex;align-items:center;justify-content:center;padding:24px"
-      @click.self="lightboxIndex = -1"
-    >
-      <div class="card stack-sm" style="max-width:960px;width:100%;padding:20px;background:#fff">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-          <div>
-            <h3 style="margin:0">{{ lightboxPhoto.sector || lightboxPhoto.etiqueta }}</h3>
-            <small class="muted">
-              {{ date(lightboxPhoto.fecha) }} · Categoría: {{ lightboxPhoto.etiqueta }}
-              {{ lightboxPhoto.caption ? `— ${lightboxPhoto.caption}` : '' }}
-              · ({{ lightboxIndex + 1 }} / {{ photosList.length }})
-            </small>
-          </div>
-          <div style="display:flex;gap:8px;align-items:center">
-            <button type="button" class="btn btn-ghost btn-sm" @click="prevPhoto">
-              <ChevronLeft :size="16" /> Anterior
-            </button>
-            <button type="button" class="btn btn-ghost btn-sm" @click="nextPhoto">
-              Siguiente <ChevronRight :size="16" />
-            </button>
-            <a :href="api.file(lightboxPhoto.storage_path)" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">
-              Abrir original
-            </a>
-            <button type="button" class="btn btn-primary btn-sm" @click="lightboxIndex = -1">Cerrar</button>
-          </div>
-        </div>
-        <img
-          :src="api.file(lightboxPhoto.storage_path)"
-          :alt="lightboxPhoto.caption || 'Fotografía de obra'"
-          style="width:100%;max-height:72vh;object-fit:contain;border-radius:10px;background:#0f172a"
+        <EmptyState
+          v-else
+          brand
+          title="Sin fotografías"
+          :description="filter ? 'No hay fotos con esta etiqueta.' : 'Sube las primeras fotos de la obra.'"
+          class="rounded-lg border border-border bg-card"
         />
-      </div>
+
+        <PhotoDropzone v-if="editable" :choices="choices" :partidas="partidas" :saving="saving" @upload="upload" />
     </div>
+
+    <PhotoLightbox
+      v-model:index="lightboxIndex"
+      :photos="photos"
+      :flagged="flagged"
+      :editable="editable"
+      @edit="edit"
+      @flag="askFlag"
+    />
+
+    <Dialog :open="Boolean(flagTarget)" @update:open="v => { if (!v) flagTarget = null; }">
+      <DialogContent class="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Marcar para revisión en terreno</DialogTitle>
+          <DialogDescription>Queda en la lista de la reunión del lunes y en el resumen de la obra.</DialogDescription>
+        </DialogHeader>
+        <form id="flag-form" class="grid gap-1.5" novalidate @submit.prevent="confirmFlag">
+          <Label for="flag-note">Qué hay que revisar</Label>
+          <Textarea id="flag-note" v-model="flagNote" rows="3" :aria-invalid="Boolean(flagError) || undefined" />
+          <p v-if="flagError" class="text-xs text-bad">{{ flagError }}</p>
+        </form>
+        <DialogFooter>
+          <Button variant="ghost" @click="flagTarget = null">Cancelar</Button>
+          <Button type="submit" form="flag-form" :disabled="saving">Marcar</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <Sheet v-model:open="editOpen">
+      <SheetContent class="w-full gap-0 sm:max-w-[480px]">
+        <SheetHeader class="border-b border-border">
+          <SheetTitle>Editar fotografía</SheetTitle>
+          <SheetDescription>{{ selected?.record?.caption || 'Datos de la fotografía' }}</SheetDescription>
+        </SheetHeader>
+        <div class="flex-1 overflow-y-auto p-4">
+          <PhotoThumb
+            v-if="selected?.record?.storage_path"
+            :src="api.file(selected.record.storage_path)"
+            class="mb-4 aspect-video w-full rounded-sm"
+          />
+          <EditorForm
+            v-if="selected"
+            form-id="foto-form"
+            :schema="selected.schema"
+            :disabled="!selected.editable"
+            :saving="saving"
+            :columns="1"
+            hide-actions
+            @submit="save"
+          />
+        </div>
+        <SheetFooter v-if="selected?.editable" class="flex-row justify-between border-t border-border">
+          <Button
+            variant="ghost"
+            class="text-bad hover:text-bad"
+            :disabled="saving"
+            @click="confirmDelete ? remove() : (confirmDelete = true)"
+          >
+            {{ confirmDelete ? 'Confirmar eliminación' : 'Eliminar' }}
+          </Button>
+          <Button type="submit" form="foto-form" :disabled="saving" :pending="saving">Guardar</Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   </div>
 </template>
