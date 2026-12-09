@@ -13,6 +13,7 @@ const { state, can, canGlobal, canAccessSales, clearCompanyContext } = await imp
 const { num, pct, date, obraPath } = await import('../src/lib/format.js');
 const { documentsApi } = await import('../src/modules/administration/services/documentsApi.js');
 const { renderInPdfViewer } = await import('../src/lib/pdfViewer.js');
+const { buildCollapsibleOrder, nextCollapseStep } = await import('../src/components/app/tableResponsive.js');
 
 test('T1.5 / T13.4 — RBAC state helpers validate active company and obra-scoped permissions', () => {
   clearCompanyContext();
@@ -75,4 +76,92 @@ test('pdfViewer — renderInPdfViewer wraps HTML and detects A4 landscape orient
   assert.ok(html.includes('width: 297mm'));
   assert.ok(html.includes('size: landscape'));
   assert.ok(html.includes('<h1>Contenido</h1>'));
+});
+
+test('tableResponsive — buildCollapsibleOrder keeps primary, high-priority, status and actions last', () => {
+  const cols = [
+    { id: 'trabajador', canHide: true, header: 'Trabajador' },
+    { id: 'rut', canHide: true, header: 'RUT' },
+    { id: 'cargo', canHide: true, header: 'Cargo' },
+    { id: 'obra', canHide: true, header: 'Obra' },
+    { id: 'tipoLabel', canHide: true, header: 'Tipo' },
+    { id: 'inicio', canHide: true, header: 'Inicio' },
+    { id: 'venc', canHide: true, header: 'Vencimiento', priority: 'high' },
+    { id: 'dias', canHide: true, header: 'Días', priority: 'high' },
+    { id: 'estadoLabel', canHide: true, header: 'Estado' },
+    { id: 'acciones', canHide: false, header: '' },
+  ];
+  const order = buildCollapsibleOrder(
+    cols,
+    { inicio: false },
+    { title: 'trabajador', status: 'estadoLabel', fields: ['obra', 'cargo'] },
+  );
+  assert.equal(order.includes('trabajador'), false);
+  assert.equal(order.includes('acciones'), false);
+  assert.equal(order.includes('inicio'), false);
+  // Secondary columns collapse before mobilePriority.fields, which collapse before high-priority and status.
+  assert.deepEqual(order.slice(0, 2), ['tipoLabel', 'rut']);
+  assert.deepEqual(order.slice(2, 4), ['cargo', 'obra']);
+  assert.deepEqual(order.slice(4, 6), ['dias', 'venc']);
+  assert.equal(order[order.length - 1], 'estadoLabel');
+});
+
+test('tableResponsive — nextCollapseStep collapses on overflow and restores with hysteresis', () => {
+  const autoCollapsed = new Set();
+  const stack = [];
+  const lastRestoreWidths = new Map();
+  const collapsibleOrder = ['tipoLabel', 'rut', 'cargo', 'obra', 'dias', 'venc', 'estadoLabel'];
+
+  const step1 = nextCollapseStep({
+    scrollWidth: 940,
+    clientWidth: 780,
+    autoCollapsed,
+    stack,
+    lastRestoreWidths,
+    collapsibleOrder,
+    visibleDataCount: 8,
+  });
+  assert.equal(step1.action, 'collapse');
+  assert.equal(step1.id, 'tipoLabel');
+  assert.ok(step1.restoreWidth > 940);
+
+  autoCollapsed.add(step1.id);
+  stack.push({ id: step1.id, restoreWidth: step1.restoreWidth });
+  lastRestoreWidths.set(step1.id, step1.restoreWidth);
+
+  // Below restoreWidth: should not oscillate/restore prematurely.
+  const hold = nextCollapseStep({
+    scrollWidth: 780,
+    clientWidth: 780,
+    autoCollapsed,
+    stack,
+    lastRestoreWidths,
+    collapsibleOrder,
+    visibleDataCount: 7,
+  });
+  assert.equal(hold.action, 'none');
+
+  // At or above restoreWidth: restores cleanly.
+  const restore = nextCollapseStep({
+    scrollWidth: step1.restoreWidth,
+    clientWidth: step1.restoreWidth,
+    autoCollapsed,
+    stack,
+    lastRestoreWidths,
+    collapsibleOrder,
+    visibleDataCount: 7,
+  });
+  assert.deepEqual(restore, { action: 'restore', id: 'tipoLabel' });
+
+  // Respects minimum 2 visible data columns.
+  const stopAtTwo = nextCollapseStep({
+    scrollWidth: 500,
+    clientWidth: 320,
+    autoCollapsed,
+    stack,
+    lastRestoreWidths,
+    collapsibleOrder,
+    visibleDataCount: 2,
+  });
+  assert.equal(stopAtTwo.action, 'none');
 });

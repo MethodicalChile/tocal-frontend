@@ -95,11 +95,11 @@ const columns = [
   { accessorKey: 'obra', header: 'Obra' },
   { accessorKey: 'tipoLabel', header: 'Tipo' },
   { accessorKey: 'inicio', header: 'Inicio', meta: { mono: true, csv: r => fecha(r.inicio) }, cell: ({ row }) => fecha(row.original.inicio) },
-  { accessorKey: 'venc', header: 'Vencimiento', meta: { mono: true, csv: r => fecha(r.venc) }, cell: ({ row }) => vencCell(row.original) },
+  { accessorKey: 'venc', header: 'Vencimiento', meta: { mono: true, priority: 'high', csv: r => fecha(r.venc) }, cell: ({ row }) => vencCell(row.original) },
   {
     accessorKey: 'dias',
     header: 'Días',
-    meta: { align: 'right' },
+    meta: { align: 'right', priority: 'high' },
     cell: ({ row }) => {
       const d = row.original.dias;
       if (d === null) return h('span', { class: 'text-muted-fg' }, '—');

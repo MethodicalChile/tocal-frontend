@@ -4,7 +4,8 @@
 // filters: [{ id, label, options: [{ label, value }] }]. footer: { [columnId]: valor } para totales.
 // selectable: columna de checkboxes con v-model:selection. hiddenColumns: ids ocultos al inicio.
 // mobilePriority: bajo 640 px cada fila es una tarjeta { title, status, fields }. mobileTable la mantiene como tabla.
-import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+// Cuando el contenedor es angosto (p. ej. al hacer zoom), las columnas secundarias pasan a un desplegable "+" por fila.
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useMediaQuery } from '@vueuse/core';
 import autoAnimate from '@formkit/auto-animate';
 import {
@@ -25,8 +26,9 @@ import {
   tableFeatures,
   useTable,
 } from '@tanstack/vue-table';
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Columns3, Download, Ellipsis, ListFilter, Search, X } from '@lucide/vue';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Columns3, Download, Ellipsis, ListFilter, Minus, Plus, Search, X } from '@lucide/vue';
 import { cn, valueUpdater } from '@/lib/utils';
+import { buildCollapsibleOrder, isActionColumnId, nextCollapseStep } from './tableResponsive';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -99,7 +101,17 @@ const ROW_H = { default: 'h-10', compact: 'h-8', media: 'h-11' };
 const sorting = ref([]);
 const globalFilter = ref('');
 const columnFilters = ref(props.initialFilters.filter(f => f?.id && f.value?.length).map(f => ({ id: f.id, value: [...f.value] })));
-const columnVisibility = ref(Object.fromEntries(props.hiddenColumns.map(id => [id, false])));
+const userVisibility = ref(Object.fromEntries(props.hiddenColumns.map(id => [id, false])));
+const autoCollapsed = ref(new Set());
+let collapseStack = [];
+let lastRestoreWidths = new Map();
+const effectiveVisibility = computed(() => {
+  const next = { ...userVisibility.value };
+  for (const id of autoCollapsed.value) {
+    if (next[id] !== false) next[id] = false;
+  }
+  return next;
+});
 const pagination = ref({ pageIndex: 0, pageSize: props.pageSize });
 
 watch(() => props.pageSize, size => { pagination.value = { pageIndex: 0, pageSize: size }; });
@@ -132,7 +144,7 @@ const tableState = computed(() => ({
   sorting: sorting.value,
   globalFilter: globalFilter.value,
   columnFilters: columnFilters.value,
-  columnVisibility: columnVisibility.value,
+  columnVisibility: effectiveVisibility.value,
   pagination: pagination.value,
 }));
 
@@ -146,7 +158,7 @@ const table = useTable({
   onSortingChange: u => valueUpdater(u, sorting),
   onGlobalFilterChange: u => valueUpdater(u, globalFilter),
   onColumnFiltersChange: u => valueUpdater(u, columnFilters),
-  onColumnVisibilityChange: u => valueUpdater(u, columnVisibility),
+  onColumnVisibilityChange: u => { valueUpdater(u, userVisibility); resetAutoCollapse(); },
   onPaginationChange: u => valueUpdater(u, pagination),
   globalFilterFn: 'includesString',
 });
@@ -191,7 +203,8 @@ function isRepeat(key) {
 }
 function toggleColumn(column, visible) {
   if (isRepeat(`col:${column.id}`)) return;
-  column.toggleVisibility(visible);
+  userVisibility.value = { ...userVisibility.value, [column.id]: visible };
+  resetAutoCollapse();
 }
 function toggleFilter(id, value, checked) {
   if (isRepeat(`filter:${id}:${value}`)) return;
@@ -220,7 +233,11 @@ function csvCell(value) {
   return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 function exportCsv() {
-  const cols = table.getVisibleLeafColumns().filter(c => c.columnDef.meta?.export !== false && (c.accessorFn || c.columnDef.meta?.csv));
+  const cols = table.getAllLeafColumns().filter(c =>
+    userVisibility.value[c.id] !== false
+    && c.columnDef.meta?.export !== false
+    && (c.accessorFn || c.columnDef.meta?.csv),
+  );
   const lines = [cols.map(c => csvCell(colLabel(c))).join(';')];
   for (const row of table.getPrePaginatedRowModel().rows) {
     lines.push(cols.map(c => csvCell(c.columnDef.meta?.csv ? c.columnDef.meta.csv(row.original) : row.getValue(c.id))).join(';'));
@@ -317,42 +334,179 @@ const stickyClass = idx => (!props.selectable && idx === 0 ? STICKY : '');
 const isMobile = useMediaQuery('(max-width: 639px)');
 const cardLayout = computed(() => isMobile.value && !props.mobileTable);
 
-// Desplazamiento horizontal: marca los bordes con contenido oculto.
+// Desplazamiento horizontal: marca los bordes con contenido oculto y pliega columnas secundarias al "+".
 const frameRef = ref(null);
 const overflowLeft = ref(false);
 const overflowRight = ref(false);
 let scroller = null;
 let resizeObserver = null;
+let measuring = false;
+let pendingMeasure = false;
+let rafId = 0;
+
+const isActionColumn = id => isActionColumnId(id);
+
+const collapsibleOrder = computed(() =>
+  buildCollapsibleOrder(
+    table.getAllLeafColumns().map(c => ({
+      id: c.id,
+      canHide: c.getCanHide(),
+      header: typeof c.columnDef.header === 'string' ? c.columnDef.header : '',
+      priority: c.columnDef.meta?.priority,
+    })),
+    userVisibility.value,
+    props.mobilePriority,
+  ),
+);
+
+const detailColumns = computed(() =>
+  table.getAllLeafColumns().filter(
+    c => !c.getIsVisible() && c.getCanHide() && !isActionColumn(c.id) && c.columnDef.meta?.detail !== false,
+  ),
+);
+const hasDetailCol = computed(() => detailColumns.value.length > 0);
+const visibleDataColumnCount = computed(() => table.getVisibleLeafColumns().filter(c => !isActionColumn(c.id)).length);
+const totalColSpan = computed(() => visibleColumnCount.value + (props.selectable ? 1 : 0) + (hasDetailCol.value ? 1 : 0));
+
+const tableInstanceId = useId();
+const expandedIds = ref(new Set());
+const isExpanded = id => expandedIds.value.has(id);
+function toggleExpand(id) {
+  const next = new Set(expandedIds.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  expandedIds.value = next;
+}
+const allPageExpanded = computed(() => rows.value.length > 0 && rows.value.every(r => expandedIds.value.has(r.id)));
+function toggleExpandAll() {
+  const next = new Set(expandedIds.value);
+  if (allPageExpanded.value) {
+    for (const r of rows.value) next.delete(r.id);
+  } else {
+    for (const r of rows.value) next.add(r.id);
+  }
+  expandedIds.value = next;
+}
+const detailRowId = id => `${tableInstanceId}-det-${String(id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+
 function measureOverflow() {
   if (!scroller) return;
   const { scrollLeft, scrollWidth, clientWidth } = scroller;
   overflowLeft.value = scrollLeft > 1;
   overflowRight.value = scrollLeft + clientWidth < scrollWidth - 1;
 }
+
+function scheduleSync() {
+  if (typeof window === 'undefined' || !window.requestAnimationFrame) {
+    syncResponsiveColumns();
+    return;
+  }
+  if (rafId) window.cancelAnimationFrame(rafId);
+  rafId = window.requestAnimationFrame(() => {
+    rafId = 0;
+    syncResponsiveColumns();
+  });
+}
+
+function resetAutoCollapse() {
+  collapseStack = [];
+  lastRestoreWidths = new Map();
+  if (autoCollapsed.value.size) autoCollapsed.value = new Set();
+  nextTick(scheduleSync);
+}
+
+async function syncResponsiveColumns() {
+  if (measuring) {
+    pendingMeasure = true;
+    return;
+  }
+  if (cardLayout.value || !scroller || !rows.value.length) {
+    if (!rows.value.length && autoCollapsed.value.size) {
+      collapseStack = [];
+      lastRestoreWidths = new Map();
+      autoCollapsed.value = new Set();
+    }
+    measureOverflow();
+    return;
+  }
+
+  measuring = true;
+  try {
+    const maxSteps = table.getAllLeafColumns().length + 2;
+    for (let i = 0; i < maxSteps; i++) {
+      const { scrollWidth, clientWidth } = scroller;
+      const step = nextCollapseStep({
+        scrollWidth,
+        clientWidth,
+        autoCollapsed: autoCollapsed.value,
+        stack: collapseStack,
+        lastRestoreWidths,
+        collapsibleOrder: collapsibleOrder.value,
+        visibleDataCount: visibleDataColumnCount.value,
+      });
+      if (step.action === 'none') break;
+
+      if (step.action === 'collapse') {
+        collapseStack.push({ id: step.id, restoreWidth: step.restoreWidth });
+        lastRestoreWidths.set(step.id, step.restoreWidth);
+        const next = new Set(autoCollapsed.value);
+        next.add(step.id);
+        autoCollapsed.value = next;
+        await nextTick();
+      } else if (step.action === 'restore') {
+        const top = collapseStack.pop();
+        const next = new Set(autoCollapsed.value);
+        next.delete(step.id);
+        autoCollapsed.value = next;
+        await nextTick();
+        if (!scroller) break;
+        const { scrollWidth: swAfter, clientWidth: cwAfter } = scroller;
+        if (swAfter > cwAfter + 1) {
+          const rw = Math.max((top?.restoreWidth || cwAfter) + 16, swAfter + 12);
+          collapseStack.push({ id: step.id, restoreWidth: rw });
+          lastRestoreWidths.set(step.id, rw);
+          const rollback = new Set(autoCollapsed.value);
+          rollback.add(step.id);
+          autoCollapsed.value = rollback;
+          await nextTick();
+          break;
+        }
+      }
+    }
+  } finally {
+    measuring = false;
+    measureOverflow();
+    if (pendingMeasure) {
+      pendingMeasure = false;
+      scheduleSync();
+    }
+  }
+}
+
 function bindScroller() {
   const next = frameRef.value?.querySelector('[data-slot="table-container"]') || null;
-  if (next === scroller) { measureOverflow(); return; }
+  if (next === scroller) { scheduleSync(); return; }
   scroller?.removeEventListener('scroll', measureOverflow);
   resizeObserver?.disconnect();
   scroller = next;
   if (!scroller) { overflowLeft.value = overflowRight.value = false; return; }
   scroller.addEventListener('scroll', measureOverflow, { passive: true });
   if (typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(measureOverflow);
+    resizeObserver = new ResizeObserver(scheduleSync);
     resizeObserver.observe(scroller);
     const tableEl = scroller.querySelector('table');
     if (tableEl) resizeObserver.observe(tableEl);
   }
-  measureOverflow();
+  scheduleSync();
 }
 onBeforeUnmount(() => {
+  if (rafId) window.cancelAnimationFrame(rafId);
   scroller?.removeEventListener('scroll', measureOverflow);
   resizeObserver?.disconnect();
 });
 const filtersOpen = ref(false);
 const activeFilterCount = computed(() => columnFilters.value.reduce((n, f) => n + (f.value?.length || 0), 0));
 
-const isActionColumn = id => id === 'acciones' || id === 'actions';
 const mobileLayout = computed(() => {
   const all = table.getAllLeafColumns();
   const byId = id => all.find(c => c.id === id) || null;
@@ -372,10 +526,13 @@ const mobileLayout = computed(() => {
     status = byId('estado');
     fields = visible.filter(c => c !== title && c !== status).slice(0, 3);
   }
+  const usedIds = new Set([title?.id, status?.id, ...fields.map(f => f.id)].filter(Boolean));
+  const extraFields = all.filter(c => usable(c) && c.getCanHide() && !usedIds.has(c.id) && c.columnDef.meta?.detail !== false);
   return {
     title,
     status: status && status !== title ? status : null,
     fields,
+    extraFields,
     actions: all.find(c => isActionColumn(c.id)) || null,
   };
 });
@@ -388,7 +545,8 @@ function isEmptyField(row, column) {
 }
 const colClass = column => column.columnDef.meta?.class || '';
 
-watch([cardLayout, () => props.data, columnVisibility], () => nextTick(bindScroller), { flush: 'post' });
+watch([cardLayout, () => props.data], () => nextTick(bindScroller), { flush: 'post' });
+watch(userVisibility, resetAutoCollapse);
 
 defineExpose({ table, clearFilters, rowId, exportCsv });
 </script>
@@ -474,15 +632,16 @@ defineExpose({ table, clearFilters, rowId, exportCsv });
               Columnas
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" class="w-52">
+          <DropdownMenuContent align="end" class="w-56">
             <DropdownMenuCheckboxItem
               v-for="column in hideableColumns"
               :key="column.id"
-              :model-value="column.getIsVisible()"
+              :model-value="userVisibility[column.id] !== false"
               @select.prevent
               @update:model-value="v => toggleColumn(column, !!v)"
             >
               {{ colLabel(column) }}
+              <span v-if="autoCollapsed.has(column.id) && userVisibility[column.id] !== false" class="ml-auto pl-2 text-xs text-muted-foreground">(en +)</span>
             </DropdownMenuCheckboxItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -527,6 +686,19 @@ defineExpose({ table, clearFilters, rowId, exportCsv });
             <div v-if="mobileLayout.status" class="shrink-0">
               <FlexRender :cell="cellOf(row, mobileLayout.status)" />
             </div>
+            <button
+              v-if="mobileLayout.extraFields.length"
+              type="button"
+              :aria-expanded="isExpanded(row.id)"
+              :aria-controls="detailRowId(row.id)"
+              :aria-label="isExpanded(row.id) ? 'Ocultar detalle' : 'Ver más datos'"
+              class="inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 text-fg-2 transition-colors hover:border-border-strong hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              @click.stop="toggleExpand(row.id)"
+              @keydown.stop
+            >
+              <Minus v-if="isExpanded(row.id)" class="size-3.5" aria-hidden="true" />
+              <Plus v-else class="size-3.5" aria-hidden="true" />
+            </button>
           </div>
           <dl v-if="mobileLayout.fields.length" class="grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-3 gap-y-1 text-sm">
             <template v-for="column in mobileLayout.fields.filter(c => !isEmptyField(row, c))" :key="column.id">
@@ -534,6 +706,25 @@ defineExpose({ table, clearFilters, rowId, exportCsv });
               <dd
                 :class="cn(
                   'dt-card-value min-w-0 text-left tabular-nums text-fg [overflow-wrap:anywhere]',
+                  isMonoColumn(column) && 'font-mono',
+                )"
+              >
+                <NumText v-if="plainText(cellOf(row, column)) !== null" :text="plainText(cellOf(row, column))" />
+                <FlexRender v-else :cell="cellOf(row, column)" />
+              </dd>
+            </template>
+          </dl>
+          <dl
+            v-if="mobileLayout.extraFields.length && isExpanded(row.id)"
+            :id="detailRowId(row.id)"
+            class="grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-3 gap-y-1.5 border-t border-border pt-2 text-sm"
+            @click.stop
+          >
+            <template v-for="column in mobileLayout.extraFields" :key="column.id">
+              <dt class="text-xs leading-5 text-muted-foreground">{{ colLabel(column) }}</dt>
+              <dd
+                :class="cn(
+                  'dt-card-value dt-detail-value min-w-0 text-left tabular-nums text-fg [overflow-wrap:anywhere]',
                   isMonoColumn(column) && 'font-mono',
                 )"
               >
@@ -612,57 +803,108 @@ defineExpose({ table, clearFilters, rowId, exportCsv });
                 <FlexRender v-else :header="header" />
               </template>
             </TableHead>
+            <TableHead v-if="hasDetailCol" class="w-10 px-2 text-right">
+              <button
+                type="button"
+                :aria-label="allPageExpanded ? 'Ocultar detalle de todas las filas' : 'Ver más datos de todas las filas'"
+                :title="allPageExpanded ? 'Ocultar detalle de todas las filas' : 'Ver más datos de todas las filas'"
+                class="inline-flex size-7 items-center justify-center rounded-md border border-border bg-card text-fg-2 transition-colors hover:border-border-strong hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                @click="toggleExpandAll"
+              >
+                <Minus v-if="allPageExpanded" class="size-3.5" aria-hidden="true" />
+                <Plus v-else class="size-3.5" aria-hidden="true" />
+              </button>
+            </TableHead>
           </TableRow>
         </TableHeader>
 
         <TableBody ref="bodyRef">
           <TableRow v-if="loading && !data.length" class="hover:bg-transparent">
-            <TableCell :colspan="visibleColumnCount + (selectable ? 1 : 0)" class="p-0">
+            <TableCell :colspan="totalColSpan" class="p-0">
               <TocalLoader variante="bloque" :texto="loadingText" alto="200px" />
             </TableCell>
           </TableRow>
 
           <template v-else-if="rows.length">
-            <TableRow
-              v-for="(row, rowIndex) in rows"
-              :key="row.id"
-              :class="cn('group/row transition-colors duration-150 hover:bg-row-hover', freshClass(row), interactive && 'cursor-pointer outline-none focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring')"
-              :data-state="selectable && selectedSet.has(row.id) ? 'selected' : undefined"
-              :data-nav-row="interactive ? '' : undefined"
-              :tabindex="interactive ? (rowIndex === activeRow ? 0 : -1) : undefined"
-              @click="emit('row-click', row.original)"
-              @focus="activeRow = rowIndex"
-              @keydown="onRowKeydown($event, rowIndex, row)"
-            >
-              <TableCell v-if="selectable" :class="cn('w-9 px-3 py-0', ROW_H[density])" @click.stop>
-                <Checkbox
-                  :model-value="selectedSet.has(row.id)"
-                  :aria-label="`Seleccionar fila ${row.index + 1}`"
-                  @update:model-value="v => toggleRow(row.id, v === true)"
-                />
-              </TableCell>
-              <TableCell
-                v-for="(cell, cellIndex) in row.getVisibleCells()"
-                :key="cell.id"
-                :class="cn(
-                  'px-3 py-0',
-                  cellIndex === 0 && toneClass(row),
-                  stickyClass(cellIndex) && `${stickyClass(cellIndex)} bg-card transition-colors duration-150 group-hover/row:bg-row-hover`,
-                  ROW_H[density],
-                  alignClass(cell.column),
-                  colClass(cell.column),
-                  ((isMonoColumn(cell.column) && !isCodeColumn(cell.column)) || cell.column.columnDef.meta?.align === 'right') && 'tabular-nums',
-                  isMonoColumn(cell.column) && 'font-mono',
-                )"
+            <template v-for="(row, rowIndex) in rows" :key="row.id">
+              <TableRow
+                :class="cn('group/row transition-colors duration-150 hover:bg-row-hover', freshClass(row), interactive && 'cursor-pointer outline-none focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring')"
+                :data-state="selectable && selectedSet.has(row.id) ? 'selected' : undefined"
+                :data-nav-row="interactive ? '' : undefined"
+                :tabindex="interactive ? (rowIndex === activeRow ? 0 : -1) : undefined"
+                @click="emit('row-click', row.original)"
+                @focus="activeRow = rowIndex"
+                @keydown="onRowKeydown($event, rowIndex, row)"
               >
-                <NumText v-if="plainText(cell) !== null" :text="plainText(cell)" />
-                <FlexRender v-else :cell="cell" />
-              </TableCell>
-            </TableRow>
+                <TableCell v-if="selectable" :class="cn('w-9 px-3 py-0', ROW_H[density])" @click.stop>
+                  <Checkbox
+                    :model-value="selectedSet.has(row.id)"
+                    :aria-label="`Seleccionar fila ${row.index + 1}`"
+                    @update:model-value="v => toggleRow(row.id, v === true)"
+                  />
+                </TableCell>
+                <TableCell
+                  v-for="(cell, cellIndex) in row.getVisibleCells()"
+                  :key="cell.id"
+                  :class="cn(
+                    'px-3 py-0',
+                    cellIndex === 0 && toneClass(row),
+                    cellIndex === 0 && autoCollapsed.size && visibleDataColumnCount <= 2 && 'py-2 whitespace-normal [overflow-wrap:anywhere]',
+                    stickyClass(cellIndex) && `${stickyClass(cellIndex)} bg-card transition-colors duration-150 group-hover/row:bg-row-hover`,
+                    ROW_H[density],
+                    alignClass(cell.column),
+                    colClass(cell.column),
+                    ((isMonoColumn(cell.column) && !isCodeColumn(cell.column)) || cell.column.columnDef.meta?.align === 'right') && 'tabular-nums',
+                    isMonoColumn(cell.column) && 'font-mono',
+                  )"
+                >
+                  <NumText v-if="plainText(cell) !== null" :text="plainText(cell)" />
+                  <FlexRender v-else :cell="cell" />
+                </TableCell>
+                <TableCell v-if="hasDetailCol" class="w-10 px-2 py-1 text-right align-middle" @click.stop>
+                  <button
+                    type="button"
+                    :aria-expanded="isExpanded(row.id)"
+                    :aria-controls="detailRowId(row.id)"
+                    :aria-label="isExpanded(row.id) ? 'Ocultar detalle de fila' : 'Ver más datos de fila'"
+                    :title="isExpanded(row.id) ? 'Ocultar detalle' : 'Ver más datos'"
+                    class="inline-flex size-7 items-center justify-center rounded-md border border-border bg-surface-2 text-fg-2 transition-colors hover:border-border-strong hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    @click.stop="toggleExpand(row.id)"
+                    @keydown.stop
+                  >
+                    <Minus v-if="isExpanded(row.id)" class="size-3.5" aria-hidden="true" />
+                    <Plus v-else class="size-3.5" aria-hidden="true" />
+                  </button>
+                </TableCell>
+              </TableRow>
+              <TableRow
+                v-if="hasDetailCol && isExpanded(row.id)"
+                :id="detailRowId(row.id)"
+                class="bg-surface-2/60 hover:bg-surface-2/60"
+              >
+                <TableCell :colspan="totalColSpan" class="px-4 py-3 whitespace-normal">
+                  <dl class="grid grid-cols-1 gap-x-6 gap-y-2.5 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                    <div v-for="column in detailColumns" :key="column.id" class="flex min-w-0 flex-col gap-0.5">
+                      <dt class="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{{ colLabel(column) }}</dt>
+                      <dd
+                        :class="cn(
+                          'dt-detail-value min-w-0 text-sm text-fg [overflow-wrap:anywhere]',
+                          isMonoColumn(column) && !isCodeColumn(column) && 'tabular-nums',
+                          isMonoColumn(column) && 'font-mono',
+                        )"
+                      >
+                        <NumText v-if="plainText(cellOf(row, column)) !== null" :text="plainText(cellOf(row, column))" />
+                        <FlexRender v-else-if="cellOf(row, column)" :cell="cellOf(row, column)" />
+                      </dd>
+                    </div>
+                  </dl>
+                </TableCell>
+              </TableRow>
+            </template>
           </template>
 
           <TableRow v-else class="hover:bg-transparent">
-            <TableCell :colspan="visibleColumnCount + (selectable ? 1 : 0)" class="p-0">
+            <TableCell :colspan="totalColSpan" class="p-0">
               <EmptyState
                 :title="isFiltered ? filteredEmptyTitle : emptyTitle"
                 :description="isFiltered ? 'Prueba con otra búsqueda o quita los filtros.' : emptyDescription"
@@ -690,6 +932,7 @@ defineExpose({ table, clearFilters, rowId, exportCsv });
               <!-- La etiqueta ocupa las celdas vacías de al lado sin ensanchar la primera columna. -->
               <span v-else-if="idx === 0" class="block w-0 overflow-visible whitespace-nowrap">{{ footerLabel }}</span>
             </TableCell>
+            <TableCell v-if="hasDetailCol" class="h-9 px-2" />
           </TableRow>
         </TableFooter>
       </Table>
@@ -796,5 +1039,23 @@ defineExpose({ table, clearFilters, rowId, exportCsv });
 /* Pilas de cifra + detalle alineadas a la derecha en la tabla parten en la misma x en la tarjeta. */
 .dt-card-value :deep(.items-end) {
   align-items: flex-start;
+}
+/* En el desplegable "+" se muestran textos completos sin truncar ni alinear a la derecha. */
+.dt-detail-value :deep(*) {
+  text-align: left;
+  justify-content: flex-start;
+  margin-left: 0;
+  white-space: normal;
+  max-width: none;
+}
+.dt-detail-value :deep(.truncate) {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+.dt-detail-value :deep(.line-clamp-2) {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
 }
 </style>
