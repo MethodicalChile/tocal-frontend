@@ -1,18 +1,45 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-CL">
 <head>
   <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <meta name="theme-color" content="#ecebe6"/><title>Tocal · Control de obras</title>
-  <link rel="icon" href="/logo-marca.png"/>
-  <link rel="preload" href="/intranet/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/intranet/css/tokens.css"/>
-  <link rel="stylesheet" href="/intranet/css/base.css"/>
-  <link rel="stylesheet" href="/intranet/css/layout.css"/>
-  <link rel="stylesheet" href="/intranet/css/components.css"/>
-  <link rel="stylesheet" href="/intranet/css/charts.css"/>
-  <link rel="stylesheet" href="/intranet/css/records.css"/>
-  <link rel="stylesheet" href="/intranet/css/sales.css"/>
-  <script src="/intranet/vendor/echarts.min.js" defer></script>
+  <meta name="theme-color" content="#f26b21"/>
+  <title>Tocal</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml"/>
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32"/>
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180"/>
+  <link rel="preload" href="/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    // Aplica el tema antes del primer pintado para evitar un destello claro en modo oscuro.
+    (function () {
+      try {
+        var saved = localStorage.getItem('tocal.theme') || 'auto';
+        var dark = saved === 'dark' || (saved === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) document.documentElement.classList.add('dark');
+      } catch (e) { /* sin almacenamiento: se usa el tema claro */ }
+    })();
+  </script>
 </head>
-<body><div id="app"></div><script type="module" src="/src/main.js"></script></body>
+<body><!-- loader-arranque -->
+<style>
+#arranque{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#f4f4f4;color:#525252;font:14px/20px Geist,"IBM Plex Sans",system-ui,sans-serif}
+.dark #arranque{background:#161616;color:#c6c6c6}
+#arranque svg{height:64px;width:auto;overflow:visible}
+#arranque .o{fill:#f26b21}.dark #arranque .o{fill:#f47a36}#arranque .c{fill:#89898d}#arranque .s{fill:#56565b}
+#arranque.fuera{opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:no-preference){
+#arranque{transition:opacity 160ms cubic-bezier(.2,0,0,1)}
+#arranque g,#arranque path{animation:1.8s cubic-bezier(.16,1,.3,1) infinite both}
+#arranque g{animation-name:tocal-carga-ciclo;animation-timing-function:cubic-bezier(.2,0,0,1)}
+#arranque .b{animation-name:tocal-carga-terreno}#arranque .p1{animation-name:tocal-carga-piso-1}#arranque .p2{animation-name:tocal-carga-piso-2}#arranque .p3{animation-name:tocal-carga-piso-3}#arranque .r{animation-name:tocal-carga-remate}
+}
+@keyframes tocal-carga-terreno{0%{clip-path:inset(0 100% 0 0)}20%,100%{clip-path:inset(0 0 0 0)}}
+@keyframes tocal-carga-piso-1{0%,14%{clip-path:inset(100% 0 0 0)}36%,100%{clip-path:inset(0 0 0 0)}}
+@keyframes tocal-carga-piso-2{0%,22%{clip-path:inset(100% 0 0 0)}44%,100%{clip-path:inset(0 0 0 0)}}
+@keyframes tocal-carga-piso-3{0%,30%{clip-path:inset(100% 0 0 0)}52%,100%{clip-path:inset(0 0 0 0)}}
+@keyframes tocal-carga-remate{0%,50%{opacity:0;transform:translateY(-14px)}66%,100%{opacity:1;transform:translateY(0)}}
+@keyframes tocal-carga-ciclo{0%,84%{opacity:1}96%,100%{opacity:0}}
+</style>
+<div id="arranque" role="status" aria-live="polite"><svg viewBox="26 4 113 158" aria-hidden="true"><g><path class="o r" d="M78 25.2 116 4.5V74.4L89 59V31.2L78 37.4Z"/><path class="c p1" d="M45 62.3 82 41.1V90.3L64 80V159.3H45Z"/><path class="s p2" d="M89 65.3 126.5 85.6V159.3H107V98.3L89 88Z"/><path class="o p3" d="M64 80 102 101.7V159.3H64Z"/><path class="o b" d="M27 161.5Q82.5 146.5 138 161.5 82.5 157.7 27 161.5Z"/></g></svg>Cargando intranet</div>
+<!-- /loader-arranque -->
+<div id="app"></div><script type="module" src="/src/main.js"></script></body>
 </html>

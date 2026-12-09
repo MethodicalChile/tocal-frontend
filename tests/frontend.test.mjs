@@ -12,6 +12,7 @@ globalThis.localStorage = {
 const { state, can, canGlobal, canAccessSales, clearCompanyContext } = await import('../src/lib/state.js');
 const { num, pct, date, obraPath } = await import('../src/lib/format.js');
 const { documentsApi } = await import('../src/modules/administration/services/documentsApi.js');
+const { renderInPdfViewer } = await import('../src/lib/pdfViewer.js');
 
 test('T1.5 / T13.4 — RBAC state helpers validate active company and obra-scoped permissions', () => {
   clearCompanyContext();
@@ -64,4 +65,14 @@ test('T13.4 — format helpers generate expected Chilean locale and obra routes'
   assert.equal(obraPath('obra-1', 'pdr'), '/obras/obra-1/pdr');
   assert.equal(pct(0.85), '85 %');
   assert.ok(num(1500).includes('1'));
+});
+
+test('pdfViewer — renderInPdfViewer wraps HTML and detects A4 landscape orientation', () => {
+  const html = renderInPdfViewer(
+    '<!doctype html><html><head><title>Libro de ventas</title><style>@page{size:A4 landscape;margin:12mm}</style></head><body><h1>Contenido</h1></body></html>'
+  );
+  assert.ok(html.includes('viewer-toolbar'));
+  assert.ok(html.includes('width: 297mm'));
+  assert.ok(html.includes('size: landscape'));
+  assert.ok(html.includes('<h1>Contenido</h1>'));
 });

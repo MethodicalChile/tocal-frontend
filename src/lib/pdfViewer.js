@@ -484,7 +484,7 @@ export function renderInPdfViewer(rawHtml) {
     title = titleMatch[1].replace(/\s*-\s*TOCAL$/i, '').trim();
   }
 
-  const isLandscape = /size:\s*landscape/i.test(rawHtml) ||
+  const isLandscape = /size:\s*(?:A4\s+|A3\s+|letter\s+)?landscape/i.test(rawHtml) ||
     /orientation:\s*landscape/i.test(rawHtml) ||
     /landscape/i.test(title);
   const orientation = isLandscape ? 'landscape' : 'portrait';

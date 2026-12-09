@@ -1,4 +1,5 @@
 import { reactive } from 'vue';
+import { toast } from 'vue-sonner';
 import { api } from './api.js';
 import { authorizationApi } from '../modules/administration/services/authorizationApi.js';
 
@@ -142,5 +143,10 @@ export async function refreshSession() {
   } finally { state.loaded = true; }
   return !!state.user;
 }
-export function notice(message) { state.alert = message; window.setTimeout(() => state.alert = '', 4500); }
+// Aviso breve con el <Toaster /> de AppShell; state.alert se mantiene por compatibilidad.
+export function notice(message) {
+  state.alert = message;
+  toast(message, { duration: 4500 });
+  window.setTimeout(() => { if (state.alert === message) state.alert = ''; }, 4500);
+}
 export function errorMessage(error) { return error?.message || 'No fue posible completar la operación'; }

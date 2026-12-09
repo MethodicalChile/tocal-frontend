@@ -1,0 +1,85 @@
+// Minutas de gerencia (datos de ejemplo). Minuta: borrador | en_firma | firmada; tema: nuevo | pendiente | resuelto | informativo.
+
+const asistentesBase = (overrides = {}) => [
+  { nombre: 'Gonzalo Castillo', cargo: 'Gerente general', estado: 'presente' },
+  { nombre: 'Verónica Lagos', cargo: 'Gerente de operaciones', estado: 'presente' },
+  { nombre: 'Rodrigo Fuentes', cargo: 'Administrador de obra', estado: 'presente' },
+  { nombre: 'Paula Henríquez', cargo: 'Administradora de obra', estado: 'presente' },
+  { nombre: 'Alejandro Nilo', cargo: 'Jefe de prevención', estado: 'presente' },
+  { nombre: 'Carla Muñoz', cargo: 'Oficina técnica', estado: 'difusion' },
+  { nombre: 'Tomás Riquelme', cargo: 'Recursos humanos', estado: 'difusion' },
+].map(a => ({ ...a, estado: overrides[a.nombre] || a.estado }));
+
+export const MINUTAS = [
+  {
+    id: 'm-45',
+    numero: 45,
+    fecha: '2026-11-13',
+    tipo: 'Ordinaria',
+    estado: 'firmada',
+    lugar: 'Oficina Linares',
+    asistentes: asistentesBase({ 'Paula Henríquez': 'ausente' }),
+    temas: [
+      { id: 't-45-1', obraId: 'aramco-angol', titulo: 'Aprobación de planos de piping por el mandante', estado: 'resuelto', responsable: 'Carla Muñoz', plazo: '2026-11-20' },
+      { id: 't-45-2', obraId: 'copec-linares', titulo: 'Reprogramar hormigonado de losa de marquesina', estado: 'resuelto', responsable: 'Paula Henríquez', plazo: '2026-11-18' },
+      { id: 't-45-3', obraId: 'mps-linares-ruta5', titulo: 'Gestionar devolución de boleta de garantía', estado: 'pendiente', responsable: 'Verónica Lagos', plazo: '2026-11-27' },
+    ],
+    alertas: [],
+  },
+  {
+    id: 'm-46',
+    numero: 46,
+    fecha: '2026-11-20',
+    tipo: 'Ordinaria',
+    estado: 'firmada',
+    lugar: 'Oficina Linares',
+    asistentes: asistentesBase(),
+    temas: [
+      { id: 't-46-1', obraId: 'aramco-angol', titulo: 'Atraso en entrega de estanques por proveedor', detalle: 'El proveedor informa despacho para la semana 49.', estado: 'pendiente', responsable: 'Rodrigo Fuentes', plazo: '2026-11-27' },
+      { id: 't-46-2', obraId: 'copec-linares', titulo: 'Cerrar observaciones de la ITO a la red de incendio', estado: 'resuelto', responsable: 'Paula Henríquez', plazo: '2026-11-25' },
+      { id: 't-46-3', obraId: 'mps-linares-ruta5', titulo: 'Gestionar devolución de boleta de garantía', estado: 'pendiente', responsable: 'Verónica Lagos', plazo: '2026-12-04', origen: 'Minuta N.º 45' },
+      { id: 't-46-4', obraId: 'aramco-angol', titulo: 'Charla de refuerzo por trabajo en altura', estado: 'informativo', responsable: 'Alejandro Nilo', plazo: '' },
+    ],
+    alertas: [],
+  },
+  {
+    id: 'm-47',
+    numero: 47,
+    fecha: '2026-11-27',
+    tipo: 'Ordinaria',
+    estado: 'en_firma',
+    lugar: 'Oficina Linares',
+    asistentes: asistentesBase({ 'Tomás Riquelme': 'ausente' }),
+    temas: [
+      { id: 't-47-1', obraId: 'aramco-angol', titulo: 'Atraso en entrega de estanques por proveedor', detalle: 'Despacho confirmado para el 09-12. Se evalúa turno extendido para recuperar.', estado: 'pendiente', responsable: 'Rodrigo Fuentes', plazo: '2026-12-09', origen: 'Minuta N.º 46' },
+      { id: 't-47-2', obraId: 'aramco-angol', titulo: 'Revisar en terreno el orden de bodega y acopio de cañerías', estado: 'nuevo', responsable: 'Rodrigo Fuentes', plazo: '2026-12-05' },
+      { id: 't-47-3', obraId: 'aramco-angol', titulo: 'Completar documentos DS 44 observados por el mandante', estado: 'nuevo', responsable: 'Alejandro Nilo', plazo: '2026-12-06' },
+      { id: 't-47-4', obraId: 'copec-linares', titulo: 'Confiabilidad del checklist semanal bajo 85 %', detalle: 'Dos semanas sin evaluación enviada a tiempo.', estado: 'nuevo', responsable: 'Mario Poblete', plazo: '2026-12-04' },
+      { id: 't-47-5', obraId: 'copec-linares', titulo: 'Solicitar aumento de obra por cambio de islas', estado: 'resuelto', responsable: 'Paula Henríquez', plazo: '2026-12-02' },
+      { id: 't-47-6', obraId: 'copec-linares', titulo: 'Visita de la mutual programada para el 10-12', estado: 'informativo', responsable: 'Mario Poblete', plazo: '' },
+      { id: 't-47-7', obraId: 'mps-linares-ruta5', titulo: 'Gestionar devolución de boleta de garantía', estado: 'pendiente', responsable: 'Verónica Lagos', plazo: '2026-12-11', origen: 'Minuta N.º 46' },
+    ],
+    alertas: [
+      {
+        id: 'a-47-1',
+        obraId: 'aramco-angol',
+        indicador: 'Avance físico',
+        valor: '62,4 % real contra 66,0 % programado (−3,6 pp)',
+        causa: 'Atraso de tres semanas en la entrega de estanques y lluvia en la semana 25 de obra.',
+        plan: 'Turno extendido de 2 horas en obra gruesa desde el 09-12 y montaje de estanques en paralelo a la marquesina.',
+        responsable: 'Rodrigo Fuentes',
+        plazo: '2026-12-18',
+      },
+      {
+        id: 'a-47-2',
+        obraId: 'copec-linares',
+        indicador: 'Confiabilidad del checklist',
+        valor: '78 % (umbral 85 %)',
+        causa: 'Cambio de asesor en prevención durante noviembre.',
+        plan: 'Evaluación semanal los lunes antes de las 12:00, con recordatorio al administrador.',
+        responsable: 'Mario Poblete',
+        plazo: '2026-12-11',
+      },
+    ],
+  },
+];

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 3 160 160" width="32" height="32" role="img" aria-label="Tocal">
+  <!-- Favicon: isotipo Tocal (src/assets/brand/tocal-isotipo.svg) en lienzo cuadrado. -->
+  <style>
+    .o { fill: #f26b21; }
+    .c { fill: #89898d; }
+    .s { fill: #56565b; }
+  </style>
+  <path class="o" d="M78 25.2 116 4.5V74.4L89 59V31.2L78 37.4Z"/>
+  <path class="c" d="M45 62.3 82 41.1V90.3L64 80V159.3H45Z"/>
+  <path class="s" d="M89 65.3 126.5 85.6V159.3H107V98.3L89 88Z"/>
+  <path class="o" d="M64 80 102 101.7V159.3H64Z"/>
+  <path class="o" d="M27 161.5Q82.5 146.5 138 161.5 82.5 157.7 27 161.5Z"/>
+</svg>
